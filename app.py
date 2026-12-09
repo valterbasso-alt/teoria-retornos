@@ -54,11 +54,13 @@ def odds_um_tempo(oh, od, oa, oo, ou):
     except Exception:
         return np.nan, np.nan
 
+# CORRIGIDO: usa a 1ª odd disponível e completa as vazias com as outras casas
 def col(df, *nomes):
+    s = pd.Series(np.nan, index=df.index)
     for n in nomes:
         if n in df.columns:
-            return pd.to_numeric(df[n], errors="coerce")
-    return pd.Series(np.nan, index=df.index)
+            s = s.fillna(pd.to_numeric(df[n], errors="coerce"))
+    return s
 
 def preparar(df):
     df = df.dropna(subset=["HomeTeam", "AwayTeam"]).copy()
@@ -97,7 +99,7 @@ def baixar(url):
         return pd.DataFrame()
 
 @st.cache_data(ttl=None, persist="disk", show_spinner=False)
-def antigas(cod, versao=2):
+def antigas(cod, versao=3):   # CORRIGIDO: versao=3 força recálculo
     dfs = [d for d in (baixar(URL.format(t=t, c=cod)) for t in TEMP_ANTIGAS) if not d.empty]
     return preparar(pd.concat(dfs, ignore_index=True)) if dfs else pd.DataFrame()
 
@@ -150,8 +152,6 @@ def modelo(g, series, K=3, prox=None):
     Z = pd.DataFrame(norm, index=d.index)
     dom = d[series].idxmax(axis=1)
 
-    # data analisada = SEMPRE a próxima rodada (sem resultado);
-    # cada data usa só informação até a rodada anterior
     alvo = prox if prox is not None and prox > d.index[-1] else d.index[-1] + pd.Timedelta(days=1)
     Z.loc[alvo] = np.nan
     Z = Z.shift(1); ini += 1
@@ -209,7 +209,9 @@ with st.sidebar:
 
 fx = proximos()
 
-# NOVO: próxima data = 1ª data do fixtures DEPOIS do último resultado da liga
+# CORRIGIDO: próxima data = 1ª data do fixtures a partir de HOJE
+# e depois do último resultado da liga
+HOJE = pd.Timestamp.now(tz="America/Sao_Paulo").normalize().tz_localize(None)
 ultimo_res = {}
 
 def fx_liga(cod):
@@ -217,7 +219,8 @@ def fx_liga(cod):
         return fx
     p = fx[fx["Div"] == cod]
     ult = ultimo_res.get(cod)
-    return p[p["data"].dt.normalize() > ult] if ult is not None else p
+    lim = max(HOJE, ult + pd.Timedelta(days=1)) if ult is not None else HOJE
+    return p[p["data"].dt.normalize() >= lim]
 
 def prox_data(cod):
     p = fx_liga(cod)
@@ -229,7 +232,7 @@ with st.spinner("Carregando ligas (a 1ª vez demora alguns minutos)..."):
         h = pd.concat([antigas(cod), atual(cod)], ignore_index=True)
         if h.empty or "H" not in h.columns:
             continue
-        ultimo_res[cod] = h["data"].max().normalize()   # NOVO
+        ultimo_res[cod] = h["data"].max().normalize()
         if {"UH", "UA"}.issubset(h.columns):
             ut = h[["data", "UH", "UA"]].rename(columns={"UH": "H", "UA": "A"}).dropna()
             if not ut.empty:
@@ -260,7 +263,8 @@ with aba1:
     series, g, cod, _ = ligas[lg]
     r = modelo(g, series, K, prox_data(cod))
 
-    jp = fx[(fx["Div"] == cod) & (fx["data"].dt.normalize() == r["alvo"])] if not fx.empty else fx
+    fl = fx_liga(cod)
+    jp = fl[fl["data"].dt.normalize() == r["alvo"]] if not fl.empty else fl
     publicado = not jp.empty
 
     c1, c2, c3, c4 = st.columns(4)
@@ -311,8 +315,7 @@ with aba1:
 
     # ---------- JOGOS DE CADA DATA ----------
     st.subheader("🔍 Jogos de cada data")
-    fx_l = fx_liga(cod)   # NOVO: só jogos sem resultado
-    hist = pd.concat([antigas(cod), atual(cod), fx_l], ignore_index=True)
+    hist = pd.concat([antigas(cod), atual(cod), fl], ignore_index=True)
     hist["dia"] = hist["data"].dt.normalize()
     datas = list(r["dia"].tail(JANELA + 1).index[::-1])
     top_d = set(pd.to_datetime(r["vizJ"]["Data"].head(K))) if r["vizJ"] is not None else set()
@@ -359,10 +362,9 @@ with aba3:
             prevs[cod][m] = modelo(g, series, K, prox_data(cod))["prev"]
         t = fx.copy()
         t["Liga"] = t["Div"].map(CODIGOS)
-        # NOVO: só a próxima data SEM resultado de cada liga
         mapa = {c: prox_data(c) for c in t["Div"].unique()}
         alvo = pd.to_datetime(t["Div"].map(mapa))
-        t = t[t["data"].dt.normalize() == alvo]
+        t = t[t["data"].dt.normalize() == alvo]   # só a próxima data sem resultado de cada liga
         for m in MERCADOS:
             t[f"Prev. {m}"] = t["Div"].map(lambda c: prevs.get(c, {}).get(m, "—"))
         t = t.rename(columns={"OO": "Odd Over 2,5", "OU": "Odd Under 2,5"})
