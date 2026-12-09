@@ -150,9 +150,10 @@ def modelo(g, series, K=3, prox=None):
     Z = pd.DataFrame(norm, index=d.index)
     dom = d[series].idxmax(axis=1)
 
-    # data analisada = próximo jogo (sem resultado); cada data usa só info até a anterior
-    if prox is not None and prox > d.index[-1]:
-        Z.loc[prox] = np.nan
+    # data analisada = SEMPRE a próxima rodada (sem resultado);
+    # cada data usa só informação até a rodada anterior
+    alvo = prox if prox is not None and prox > d.index[-1] else d.index[-1] + pd.Timedelta(days=1)
+    Z.loc[alvo] = np.nan
     Z = Z.shift(1); ini += 1
     N = len(Z)
 
@@ -249,27 +250,31 @@ with aba1:
     lg = f"{liga} ({mercado})"
     series, g, cod, _ = ligas[lg]
     r = modelo(g, series, K, prox_data(cod))
-    futuro = r["alvo"] > r["ultimo"]
+
+    jp = fx[(fx["Div"] == cod) & (fx["data"].dt.normalize() == r["alvo"])] if not fx.empty else fx
+    publicado = not jp.empty
 
     c1, c2, c3, c4 = st.columns(4)
     c1.metric("Jogos", r["jogos"]); c2.metric("Datas", r["N"])
     c3.metric("Último resultado", r["ultimo"].strftime("%d/%m/%Y"))
-    c4.metric("Data analisada", r["alvo"].strftime("%d/%m/%Y"))
+    c4.metric("Data analisada", r["alvo"].strftime("%d/%m/%Y") if publicado else "Próxima rodada")
 
-    if futuro:
-        jp = fx[(fx["Div"] == cod) & (fx["data"].dt.normalize() == r["alvo"])]
-        st.info(f"🎯 Jogos de **{r['alvo']:%d/%m/%Y}** (ainda sem resultado)")
+    if publicado:
+        st.info(f"🎯 Próxima rodada: **{r['alvo']:%d/%m/%Y}** (ainda sem resultado)")
         st.dataframe(jp[["HomeTeam", "AwayTeam", "OH", "OD", "OA",
                          "Odd Casa UT", "Odd Vis UT", "OO", "OU"]],
                      hide_index=True, use_container_width=True)
     else:
-        st.info("Sem próximos jogos publicados: analisando o último dia com resultado.")
+        st.warning(f"🎯 Análise da **próxima rodada**, feita com os dados até "
+                   f"{r['ultimo']:%d/%m/%Y}. Os jogos e as odds ainda não foram publicados; "
+                   "eles aparecem sozinhos quando o site publicar.")
 
+    rot_alvo = f"{r['alvo']:%d/%m/%Y}" if publicado else "a próxima rodada"
     if r["vizJ"] is None:
         st.warning("Histórico insuficiente (precisa de mais de 29 datas).")
     else:
         p = r["prev"]
-        st.success(f"### Previsão {r['alvo']:%d/%m/%Y}: **{NOME.get(p, p)}**")
+        st.success(f"### Previsão para {rot_alvo}: **{NOME.get(p, p)}**")
         if mercado == M_UT and p in ("H", "A"):
             pode, nao = (("Back Casa ganha um dos tempos", "Lay Casa ganha um dos tempos") if p == "H"
                          else ("Lay Visit. ganha um dos tempos", "Back Visit. ganha um dos tempos"))
@@ -283,7 +288,7 @@ with aba1:
             a.markdown(f"✅ **Pode fazer:** {pode}")
             b.markdown(f"❌ **Não pode fazer:** {nao}")
 
-        st.subheader(f"Os {K} dias mais parecidos com {r['alvo']:%d/%m/%Y} ({JANELA} datas anteriores)")
+        st.subheader(f"Os {K} dias mais parecidos com {rot_alvo} ({JANELA} datas anteriores)")
         mostrar_viz(r["vizJ"], K)
 
         with st.expander(f"Referência: histórico completo → {NOME.get(r['prev_geral'], r['prev_geral'])}"):
@@ -305,7 +310,7 @@ with aba1:
 
     def rotulo(d):
         if d == datas[0]:
-            return f"{d:%d/%m/%Y}  🟢 data analisada"
+            return f"{d:%d/%m/%Y}  🟢 próxima rodada" if publicado else "🟢 próxima rodada (não publicada)"
         return f"{d:%d/%m/%Y}  ⭐ parecido" if d in top_d else f"{d:%d/%m/%Y}"
 
     extras = {M_UT: ["Odd Casa UT", "Odd Vis UT", "UH", "UA"],
@@ -327,9 +332,11 @@ with aba1:
 with aba2:
     linhas = []
     for nome_lg, (series, g, cod, _) in sorted(ligas.items()):
-        r = modelo(g, series, K, prox_data(cod))
+        pd_ = prox_data(cod)
+        r = modelo(g, series, K, pd_)
         linhas.append({"Liga": nome_lg, "Último resultado": r["ultimo"].strftime("%d/%m/%Y"),
-                       "Data analisada": r["alvo"].strftime("%d/%m/%Y"),
+                       "Data analisada": r["alvo"].strftime("%d/%m/%Y") if pd_ is not None
+                       and pd_ > r["ultimo"] else "Próxima rodada",
                        **{f"{i+1}º": t for i, t in enumerate(r["top"])},
                        f"Previsão ({JANELA})": r["prev"], "Prev. histórico": r["prev_geral"]})
     st.dataframe(pd.DataFrame(linhas), hide_index=True, use_container_width=True)
