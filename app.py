@@ -20,7 +20,10 @@ URL = "https://www.football-data.co.uk/mmz4281/{t}/{c}.csv"
 URL_FIX = "https://www.football-data.co.uk/fixtures.csv"
 MARGEM, FATOR_1T = 0.06, 0.45
 
-# ================= ODD ESTIMADA "VENCE UM TEMPO" =================
+M_UT, M_JT, M_OV = "Ganha um dos tempos", "Jogo todo", "Over 2,5"
+MERCADOS = [M_UT, M_JT, M_OV]
+
+# ================= ODD ESTIMADA "GANHA UM DOS TEMPOS" =================
 KK = np.arange(11); FAT = np.array([math.factorial(k) for k in KK], float)
 pois = lambda l: np.exp(-l) * l ** KK / FAT
 
@@ -63,18 +66,26 @@ def preparar(df):
     df["OH"], df["OD"], df["OA"] = (col(df, "B365H", "AvgH", "PSH"),
                                     col(df, "B365D", "AvgD", "PSD"),
                                     col(df, "B365A", "AvgA", "PSA"))
-    oo, ou = col(df, "Avg>2.5", "B365>2.5", "P>2.5"), col(df, "Avg<2.5", "B365<2.5", "P<2.5")
+    df["OO"] = col(df, "Avg>2.5", "B365>2.5", "P>2.5")
+    df["OU"] = col(df, "Avg<2.5", "B365<2.5", "P<2.5")
     df = df.dropna(subset=["data", "OH", "OD", "OA"])
-    od = [odds_um_tempo(*v) for v in zip(df.OH, df.OD, df.OA, oo[df.index], ou[df.index])]
+    od = [odds_um_tempo(*v) for v in zip(df.OH, df.OD, df.OA, df.OO, df.OU)]
     df["Odd Casa UT"] = [o[0] for o in od]; df["Odd Vis UT"] = [o[1] for o in od]
     if "FTR" in df.columns:
+        # Jogo todo (1X2)
         for s, o in (("H", "OH"), ("D", "OD"), ("A", "OA")):
             df[s] = np.where(df["FTR"] == s, 100 * df[o] - 100, -100)
+        # Ganha um dos tempos
         h2, a2 = df.FTHG - df.HTHG, df.FTAG - df.HTAG
         cv = (df.HTHG > df.HTAG) | (h2 > a2); vv = (df.HTAG > df.HTHG) | (a2 > h2)
         ok = df[["HTHG", "HTAG", "FTHG", "FTAG"]].notna().all(axis=1)
         df["UH"] = np.where(ok, np.where(cv, 100 * df["Odd Casa UT"] - 100, -100), np.nan)
         df["UA"] = np.where(ok, np.where(vv, 100 * df["Odd Vis UT"] - 100, -100), np.nan)
+        # Over / Under 2,5
+        gols = df.FTHG + df.FTAG
+        ok2 = gols.notna() & df.OO.notna() & df.OU.notna()
+        df["O"] = np.where(ok2, np.where(gols >= 3, 100 * df.OO - 100, -100), np.nan)
+        df["U"] = np.where(ok2, np.where(gols <= 2, 100 * df.OU - 100, -100), np.nan)
     return df
 
 # ================= DOWNLOAD =================
@@ -174,7 +185,7 @@ def modelo(g, series, K=3):
     return res
 
 # ================= INTERFACE =================
-NOME = {"H": "CASA", "A": "VISITANTE", "D": "EMPATE"}
+NOME = {"H": "CASA", "A": "VISITANTE", "D": "EMPATE", "O": "OVER", "U": "UNDER"}
 
 def mostrar_viz(v, K):
     v = v.head(K).copy()
@@ -195,9 +206,12 @@ with st.spinner("Carregando ligas (a 1ª vez demora alguns minutos)..."):
         h = pd.concat([antigas(cod), atual(cod)], ignore_index=True)
         if h.empty or "H" not in h.columns:
             continue
-        ligas[f"{nome} (1X2)"] = (["H", "D", "A"], h[["data", "H", "D", "A"]].dropna(), cod)
         ut = h[["data", "UH", "UA"]].rename(columns={"UH": "H", "UA": "A"}).dropna()
-        ligas[f"{nome} (um tempo)"] = (["H", "A"], ut, cod)
+        ligas[f"{nome} ({M_UT})"] = (["H", "A"], ut, cod, M_UT)
+        ligas[f"{nome} ({M_JT})"] = (["H", "D", "A"], h[["data", "H", "D", "A"]].dropna(), cod, M_JT)
+        ov = h[["data", "O", "U"]].dropna()
+        if not ov.empty:
+            ligas[f"{nome} ({M_OV})"] = (["O", "U"], ov, cod, M_OV)
 
 if not ligas:
     st.error("Não foi possível baixar os dados. Tente novamente mais tarde.")
@@ -207,9 +221,9 @@ fx = proximos()
 aba1, aba2, aba3 = st.tabs(["🔎 Liga", "🌍 Todas as ligas", "📅 Próximos jogos"])
 
 with aba1:
-    mercado = st.radio("Mercado", ["um tempo", "1X2"], horizontal=True)
-    lg = st.selectbox("Liga", sorted(l for l in ligas if f"({mercado})" in l))
-    series, g, cod = ligas[lg]
+    mercado = st.radio("Mercado", MERCADOS, horizontal=True)
+    lg = st.selectbox("Liga", sorted(l for l, v in ligas.items() if v[3] == mercado))
+    series, g, cod, _ = ligas[lg]
     r = modelo(g, series, K)
 
     c1, c2, c3 = st.columns(3)
@@ -221,9 +235,15 @@ with aba1:
     else:
         p = r["prev"]
         st.success(f"### Previsão: **{NOME.get(p, p)}**")
-        if mercado == "um tempo" and p in ("H", "A"):
-            pode, nao = (("Back Casa vence um tempo", "Lay Casa vence um tempo") if p == "H"
-                         else ("Lay Visit. vence um tempo", "Back Visit. vence um tempo"))
+        if mercado == M_UT and p in ("H", "A"):
+            pode, nao = (("Back Casa ganha um dos tempos", "Lay Casa ganha um dos tempos") if p == "H"
+                         else ("Lay Visit. ganha um dos tempos", "Back Visit. ganha um dos tempos"))
+            a, b = st.columns(2)
+            a.markdown(f"✅ **Pode fazer:** {pode}")
+            b.markdown(f"❌ **Não pode fazer:** {nao}")
+        elif mercado == M_OV and p in ("O", "U"):
+            pode, nao = (("Back Over 2,5", "Back Under 2,5") if p == "O"
+                         else ("Back Under 2,5", "Back Over 2,5"))
             a, b = st.columns(2)
             a.markdown(f"✅ **Pode fazer:** {pode}")
             b.markdown(f"❌ **Não pode fazer:** {nao}")
@@ -242,7 +262,7 @@ with aba1:
 
 with aba2:
     linhas = []
-    for nome_lg, (series, g, _) in sorted(ligas.items()):
+    for nome_lg, (series, g, _, _) in sorted(ligas.items()):
         r = modelo(g, series, K)
         linhas.append({"Liga": nome_lg, "Datas": r["N"],
                        "Último dia": r["ultimo"].strftime("%d/%m/%Y"),
@@ -255,12 +275,14 @@ with aba3:
         st.info("Nenhum jogo futuro disponível no momento.")
     else:
         prevs = {cod: {} for cod in CODIGOS}
-        for nome_lg, (series, g, cod) in ligas.items():
-            prevs[cod]["1X2" if "1X2" in nome_lg else "UT"] = modelo(g, series, K)["prev"]
+        for nome_lg, (series, g, cod, m) in ligas.items():
+            prevs[cod][m] = modelo(g, series, K)["prev"]
         t = fx.copy()
         t["Liga"] = t["Div"].map(CODIGOS)
-        t["Prev. 1X2"] = t["Div"].map(lambda c: prevs[c].get("1X2", "—"))
-        t["Prev. um tempo"] = t["Div"].map(lambda c: prevs[c].get("UT", "—"))
+        for m in MERCADOS:
+            t[f"Prev. {m}"] = t["Div"].map(lambda c: prevs[c].get(m, "—"))
+        t = t.rename(columns={"OO": "Odd Over 2,5", "OU": "Odd Under 2,5"})
         st.dataframe(t[["data", "Liga", "HomeTeam", "AwayTeam", "OH", "OD", "OA",
-                        "Odd Casa UT", "Odd Vis UT", "Prev. 1X2", "Prev. um tempo"]]
+                        "Odd Casa UT", "Odd Vis UT", "Odd Over 2,5", "Odd Under 2,5"]
+                       + [f"Prev. {m}" for m in MERCADOS]]
                      .sort_values("data"), hide_index=True, use_container_width=True)
