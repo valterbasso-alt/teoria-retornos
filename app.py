@@ -93,7 +93,7 @@ def preparar(df):
 def baixar(url):
     try:
         d = pd.read_csv(url, encoding="latin-1")
-        d.columns = [c.replace("\ufeff", "").strip() for c in d.columns]
+                d.columns = [c.replace("\ufeff", "").replace("ï»¿", "").strip() for c in d.columns]
         return d
     except Exception:
         return pd.DataFrame()
