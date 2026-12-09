@@ -387,3 +387,7 @@ with st.sidebar.expander("🧪 Fixtures bruto"):
                      hide_index=True)
     st.write("URL:", URL_FIX)
     st.write("SP2 em CODIGOS?", "SP2" in CODIGOS)
+    datas = pd.to_datetime(raw["Date"], dayfirst=True, errors="coerce")
+    st.write("Datas lidas:", datas.dt.strftime("%d/%m/%Y").unique().tolist())
+    st.write("Hoje (app):", pd.Timestamp.today().strftime("%d/%m/%Y"))
+
