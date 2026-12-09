@@ -226,12 +226,16 @@ fx = proximos()
 aba1, aba2, aba3 = st.tabs(["🔎 Liga", "🌍 Todas as ligas", "📅 Próximos jogos"])
 
 with aba1:
-    mercado = st.radio("Mercado", MERCADOS, horizontal=True)
-    opcoes = sorted(l for l, v in ligas.items() if v[3] == mercado)
+    mercado = st.segmented_control("Mercado", MERCADOS, default=M_UT) or M_UT
+    opcoes = sorted(l.rsplit(" (", 1)[0] for l, v in ligas.items() if v[3] == mercado)
     if not opcoes:
         st.warning("Nenhuma liga disponível para este mercado.")
         st.stop()
-    lg = st.selectbox("Liga", opcoes)
+    padrao = st.session_state.get("liga_sel")
+    padrao = padrao if padrao in opcoes else opcoes[0]
+    liga = st.pills("Liga", opcoes, default=padrao) or padrao
+    st.session_state["liga_sel"] = liga
+    lg = f"{liga} ({mercado})"
     series, g, cod, _ = ligas[lg]
     r = modelo(g, series, K)
 
