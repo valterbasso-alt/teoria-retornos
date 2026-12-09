@@ -375,3 +375,15 @@ with aba3:
                             "Odd Casa UT", "Odd Vis UT", "Odd Over 2,5", "Odd Under 2,5"]
                            + [f"Prev. {m}" for m in MERCADOS]]
                          .sort_values("data"), hide_index=True, use_container_width=True)
+            
+with st.sidebar.expander("🧪 Fixtures bruto"):
+    st.cache_data.clear()
+    raw = baixar(URL_FIX)
+    st.write("Linhas:", len(raw))
+    st.write("Colunas:", list(raw.columns)[:12])
+    if "Div" in raw.columns:
+        st.write("Ligas:", sorted(raw["Div"].astype(str).str.strip().unique()))
+        st.dataframe(raw[raw["Div"].astype(str).str.strip() == "SP2"].head(10),
+                     hide_index=True)
+    st.write("URL:", URL_FIX)
+    st.write("SP2 em CODIGOS?", "SP2" in CODIGOS)
