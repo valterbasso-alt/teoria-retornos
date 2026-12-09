@@ -123,9 +123,9 @@ def janela(x, n, f, p=None):
 wma = lambda x, p, n: janela(x, n, lambda v, w: (v * w).sum() / w.sum(), p)
 slope = lambda x, p, n: janela(x, n, lambda v, w: np.polyfit(w, v, 1)[0], p)
 
-def modelo(g, series, K=3):
+def modelo(g, series, K=3, prox=None):
     d = g.groupby(g["data"].dt.normalize())[series].sum().sort_index()
-    N = len(d); p = np.arange(1, N + 1, dtype=float)
+    N0 = len(d); p = np.arange(1, N0 + 1, dtype=float)
     feats, acus = {}, {}
     with np.errstate(all="ignore"):
         for s in series:
@@ -150,12 +150,19 @@ def modelo(g, series, K=3):
     Z = pd.DataFrame(norm, index=d.index)
     dom = d[series].idxmax(axis=1)
 
+    # data analisada = próximo jogo (sem resultado); cada data usa só info até a anterior
+    if prox is not None and prox > d.index[-1]:
+        Z.loc[prox] = np.nan
+    Z = Z.shift(1); ini += 1
+    N = len(Z)
+
     dia = d.copy()
     for s in series:
         dia[s + "acu"] = acus[s]
+    dia = dia.reindex(Z.index)
     dia["Dominante"] = dom
-    res = {"N": N, "jogos": len(g), "acu": pd.DataFrame(acus, index=d.index),
-           "ultimo": d.index[-1], "viz": None, "vizJ": None,
+    res = {"N": N0, "jogos": len(g), "acu": pd.DataFrame(acus, index=d.index),
+           "ultimo": d.index[-1], "alvo": Z.index[-1], "viz": None, "vizJ": None,
            "prev": "—", "prev_geral": "—", "top": ["—"] * K, "dia": dia}
     if N - 1 <= ini:
         return res
@@ -199,6 +206,14 @@ with st.sidebar:
     if st.button("🔄 Atualizar temporada atual e próximos jogos"):
         atual.clear(); proximos.clear()
 
+fx = proximos()
+
+def prox_data(cod):
+    if fx.empty:
+        return None
+    p = fx[fx["Div"] == cod]
+    return p["data"].min().normalize() if not p.empty else None
+
 ligas = {}
 with st.spinner("Carregando ligas (a 1ª vez demora alguns minutos)..."):
     for cod, nome in CODIGOS.items():
@@ -219,7 +234,6 @@ if not ligas:
     st.error("Não foi possível baixar os dados. Tente novamente mais tarde.")
     st.stop()
 
-fx = proximos()
 aba1, aba2, aba3 = st.tabs(["🔎 Liga", "🌍 Todas as ligas", "📅 Próximos jogos"])
 
 with aba1:
@@ -234,17 +248,28 @@ with aba1:
     st.session_state["liga_sel"] = liga
     lg = f"{liga} ({mercado})"
     series, g, cod, _ = ligas[lg]
-    r = modelo(g, series, K)
+    r = modelo(g, series, K, prox_data(cod))
+    futuro = r["alvo"] > r["ultimo"]
 
-    c1, c2, c3 = st.columns(3)
+    c1, c2, c3, c4 = st.columns(4)
     c1.metric("Jogos", r["jogos"]); c2.metric("Datas", r["N"])
-    c3.metric("Último dia", r["ultimo"].strftime("%d/%m/%Y"))
+    c3.metric("Último resultado", r["ultimo"].strftime("%d/%m/%Y"))
+    c4.metric("Data analisada", r["alvo"].strftime("%d/%m/%Y"))
+
+    if futuro:
+        jp = fx[(fx["Div"] == cod) & (fx["data"].dt.normalize() == r["alvo"])]
+        st.info(f"🎯 Jogos de **{r['alvo']:%d/%m/%Y}** (ainda sem resultado)")
+        st.dataframe(jp[["HomeTeam", "AwayTeam", "OH", "OD", "OA",
+                         "Odd Casa UT", "Odd Vis UT", "OO", "OU"]],
+                     hide_index=True, use_container_width=True)
+    else:
+        st.info("Sem próximos jogos publicados: analisando o último dia com resultado.")
 
     if r["vizJ"] is None:
-        st.warning("Histórico insuficiente (precisa de mais de 28 datas).")
+        st.warning("Histórico insuficiente (precisa de mais de 29 datas).")
     else:
         p = r["prev"]
-        st.success(f"### Previsão: **{NOME.get(p, p)}**")
+        st.success(f"### Previsão {r['alvo']:%d/%m/%Y}: **{NOME.get(p, p)}**")
         if mercado == M_UT and p in ("H", "A"):
             pode, nao = (("Back Casa ganha um dos tempos", "Lay Casa ganha um dos tempos") if p == "H"
                          else ("Lay Visit. ganha um dos tempos", "Back Visit. ganha um dos tempos"))
@@ -258,13 +283,13 @@ with aba1:
             a.markdown(f"✅ **Pode fazer:** {pode}")
             b.markdown(f"❌ **Não pode fazer:** {nao}")
 
-        st.subheader(f"Os {K} dias mais parecidos com hoje ({JANELA} datas anteriores)")
+        st.subheader(f"Os {K} dias mais parecidos com {r['alvo']:%d/%m/%Y} ({JANELA} datas anteriores)")
         mostrar_viz(r["vizJ"], K)
 
         with st.expander(f"Referência: histórico completo → {NOME.get(r['prev_geral'], r['prev_geral'])}"):
             mostrar_viz(r["viz"], K)
 
-    st.subheader(f"Últimas {JANELA + 1} datas (inclui a atual)")
+    st.subheader(f"Últimas {JANELA + 1} datas (inclui a analisada)")
     t = r["dia"].tail(JANELA + 1).iloc[::-1].round(3)
     t.index = t.index.strftime("%d/%m/%Y"); t.index.name = "Data"
     st.dataframe(t, use_container_width=True, height=450)
@@ -272,14 +297,15 @@ with aba1:
 
     # ---------- JOGOS DE CADA DATA ----------
     st.subheader("🔍 Jogos de cada data")
-    hist = pd.concat([antigas(cod), atual(cod)], ignore_index=True)
+    fx_l = fx[fx["Div"] == cod] if not fx.empty else pd.DataFrame()
+    hist = pd.concat([antigas(cod), atual(cod), fx_l], ignore_index=True)
     hist["dia"] = hist["data"].dt.normalize()
     datas = list(r["dia"].tail(JANELA + 1).index[::-1])
     top_d = set(pd.to_datetime(r["vizJ"]["Data"].head(K))) if r["vizJ"] is not None else set()
 
     def rotulo(d):
         if d == datas[0]:
-            return f"{d:%d/%m/%Y}  🟢 dia atual"
+            return f"{d:%d/%m/%Y}  🟢 data analisada"
         return f"{d:%d/%m/%Y}  ⭐ parecido" if d in top_d else f"{d:%d/%m/%Y}"
 
     extras = {M_UT: ["Odd Casa UT", "Odd Vis UT", "UH", "UA"],
@@ -300,10 +326,10 @@ with aba1:
 
 with aba2:
     linhas = []
-    for nome_lg, (series, g, _, _) in sorted(ligas.items()):
-        r = modelo(g, series, K)
-        linhas.append({"Liga": nome_lg, "Datas": r["N"],
-                       "Último dia": r["ultimo"].strftime("%d/%m/%Y"),
+    for nome_lg, (series, g, cod, _) in sorted(ligas.items()):
+        r = modelo(g, series, K, prox_data(cod))
+        linhas.append({"Liga": nome_lg, "Último resultado": r["ultimo"].strftime("%d/%m/%Y"),
+                       "Data analisada": r["alvo"].strftime("%d/%m/%Y"),
                        **{f"{i+1}º": t for i, t in enumerate(r["top"])},
                        f"Previsão ({JANELA})": r["prev"], "Prev. histórico": r["prev_geral"]})
     st.dataframe(pd.DataFrame(linhas), hide_index=True, use_container_width=True)
@@ -312,11 +338,13 @@ with aba3:
     if fx.empty:
         st.info("Nenhum jogo futuro disponível no momento.")
     else:
-        prevs = {cod: {} for cod in CODIGOS}
+        prevs = {c: {} for c in CODIGOS}
         for nome_lg, (series, g, cod, m) in ligas.items():
-            prevs[cod][m] = modelo(g, series, K)["prev"]
+            prevs[cod][m] = modelo(g, series, K, prox_data(cod))["prev"]
         t = fx.copy()
         t["Liga"] = t["Div"].map(CODIGOS)
+        alvo = t.groupby("Div")["data"].transform("min").dt.normalize()
+        t = t[t["data"].dt.normalize() == alvo]   # só a próxima data de cada liga
         for m in MERCADOS:
             t[f"Prev. {m}"] = t["Div"].map(lambda c: prevs.get(c, {}).get(m, "—"))
         t = t.rename(columns={"OO": "Odd Over 2,5", "OU": "Odd Under 2,5"})
