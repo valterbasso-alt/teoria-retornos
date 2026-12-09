@@ -8,20 +8,95 @@ JANELA = 101   # datas anteriores usadas na busca (101 + atual = 102)
 # ================= CONFIGURAÇÃO =================
 TEMP_ANTIGAS = ["2122", "2223", "2324", "2425", "2526"]
 TEMP_ATUAL = "2627"
-CODIGOS = {
-    "E0": "Inglaterra 1", "E1": "Inglaterra 2", "E2": "Inglaterra 3",
-    "E3": "Inglaterra 4", "EC": "Inglaterra Conference",
-    "SC0": "Escócia 1", "SC1": "Escócia 2", "SC2": "Escócia 3", "SC3": "Escócia 4",
-    "D1": "Alemanha 1", "D2": "Alemanha 2", "I1": "Itália 1", "I2": "Itália 2",
-    "SP1": "Espanha 1", "SP2": "Espanha 2", "F1": "França 1", "F2": "França 2",
-    "N1": "Holanda", "B1": "Bélgica", "P1": "Portugal", "T1": "Turquia", "G1": "Grécia",
+LIGAS = {
+    "E0": ("gb-eng", "Premier League"), "E1": ("gb-eng", "Championship"),
+    "E2": ("gb-eng", "League One"), "E3": ("gb-eng", "League Two"),
+    "EC": ("gb-eng", "National League"),
+    "SC0": ("gb-sct", "Premiership"), "SC1": ("gb-sct", "Championship"),
+    "SC2": ("gb-sct", "League One"), "SC3": ("gb-sct", "League Two"),
+    "D1": ("de", "Bundesliga"), "D2": ("de", "2. Bundesliga"),
+    "I1": ("it", "Serie A"), "I2": ("it", "Serie B"),
+    "SP1": ("es", "La Liga"), "SP2": ("es", "La Liga 2"),
+    "F1": ("fr", "Ligue 1"), "F2": ("fr", "Ligue 2"),
+    "N1": ("nl", "Eredivisie"), "B1": ("be", "Pro League"),
+    "P1": ("pt", "Liga Portugal"), "T1": ("tr", "Süper Lig"), "G1": ("gr", "Super League"),
 }
+
+def emoji(iso):
+    if "-" in iso:   # Inglaterra / Escócia (bandeiras com tag)
+        return "\U0001F3F4" + "".join(chr(0xE0000 + ord(c)) for c in "gb" + iso.split("-")[1]) + "\U000E007F"
+    return "".join(chr(0x1F1E6 + ord(c) - 65) for c in iso.upper())
+
+CODIGOS = {c: f"{emoji(i)} {n}" for c, (i, n) in LIGAS.items()}
 URL = "https://www.football-data.co.uk/mmz4281/{t}/{c}.csv"
 URL_FIX = "https://www.football-data.co.uk/fixtures.csv"
 MARGEM, FATOR_1T = 0.06, 0.45
 
 M_UT, M_JT, M_OV = "Ganha um dos tempos", "Jogo todo", "Over 2,5"
 MERCADOS = [M_UT, M_JT, M_OV]
+
+# ================= VISUAL =================
+NOME = {"H": "CASA", "A": "VISITANTE", "D": "EMPATE", "O": "OVER", "U": "UNDER"}
+DOT = {"H": "🟢", "A": "🔵", "D": "🟡", "O": "🟠", "U": "🟣"}
+COR = {"H": "#22c55e", "A": "#3b82f6", "D": "#eab308", "O": "#f97316", "U": "#a855f7"}
+
+def fmt(p):   # texto com bolinha (para tabelas nativas)
+    return f"{DOT[p]} {NOME[p]}" if p in NOME else "—"
+
+def fmt_html(p):   # bolinha em HTML (tabela e cartões)
+    if p not in NOME:
+        return "—"
+    return f'<span class="dot" style="background:{COR[p]}"></span>{NOME[p]}'
+
+TEMAS = {
+    "escuro": dict(bg="#0f172a", surface="#1e293b", head="#0b1220", text="#e2e8f0",
+                   muted="#94a3b8", border="#334155", band0="#1e293b", band1="#162033",
+                   hover="#2b3d5c", accent="#22c55e"),
+    "claro": dict(bg="#f8fafc", surface="#ffffff", head="#eef2f7", text="#0f172a",
+                  muted="#64748b", border="#e2e8f0", band0="#ffffff", band1="#f1f5f9",
+                  hover="#dbeafe", accent="#2563eb"),
+}
+
+CSS = """
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+html, body, .stApp, .stApp * {font-family:'Inter',sans-serif;}
+.stApp {background:var(--bg); color:var(--text);}
+[data-testid="stSidebar"] {background:var(--surface); border-right:1px solid var(--border);}
+[data-testid="stHeader"] {background:transparent;}
+.stApp h1,.stApp h2,.stApp h3,.stApp h4,.stApp p,.stApp label {color:var(--text);}
+.stApp h1 {font-weight:700; letter-spacing:-.02em;}
+.block-container {padding-top:2rem; max-width:1500px;}
+div[data-testid="stVerticalBlock"] {gap:1.1rem;}
+.cards {display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:14px; margin:6px 0 10px;}
+.card {background:var(--surface); border:1px solid var(--border); border-radius:14px;
+       padding:16px 20px; box-shadow:0 4px 14px rgba(0,0,0,.10);}
+.card-t {font-size:.78rem; color:var(--muted); text-transform:uppercase; letter-spacing:.05em;}
+.card-v {font-size:1.35rem; font-weight:700; margin-top:6px; color:var(--text);}
+.card.prev {border-left:6px solid var(--c);}
+.card.prev .card-v {font-size:1.7rem;}
+.card.ok {border-left:6px solid #22c55e;} .card.no {border-left:6px solid #ef4444;}
+.dot {display:inline-block; width:12px; height:12px; border-radius:50%; margin-right:8px; vertical-align:middle;}
+.tbl-wrap {max-height:680px; overflow:auto; border:1px solid var(--border); border-radius:14px;}
+.tbl {width:100%; border-collapse:collapse; font-size:.9rem;}
+.tbl th {position:sticky; top:0; z-index:1; background:var(--head); color:var(--text); text-align:left;
+         padding:13px 16px; font-weight:600; border-bottom:2px solid var(--border); white-space:nowrap;}
+.tbl td {padding:11px 16px; border-bottom:1px solid var(--border); color:var(--text); white-space:nowrap;}
+.tbl tr.b0 td {background:var(--band0);} .tbl tr.b1 td {background:var(--band1);}
+.tbl tbody tr:hover td {background:var(--hover); transition:background .15s;}
+.flag {width:22px; height:15px; border-radius:3px; margin-right:9px; vertical-align:middle; object-fit:cover;}
+"""
+
+def aplicar_tema(nome):
+    v = TEMAS[nome]
+    raiz = ":root{" + "".join(f"--{k}:{c};" for k, c in v.items()) + "}"
+    st.markdown(f"<style>{raiz}{CSS}</style>", unsafe_allow_html=True)
+
+def cards(*itens):
+    st.markdown('<div class="cards">' + "".join(itens) + "</div>", unsafe_allow_html=True)
+
+def card(titulo, valor, classe="", estilo=""):
+    return (f'<div class="card {classe}" style="{estilo}"><div class="card-t">{titulo}</div>'
+            f'<div class="card-v">{valor}</div></div>')
 
 # ================= ODD ESTIMADA "GANHA UM DOS TEMPOS" =================
 KK = np.arange(11); FAT = np.array([math.factorial(k) for k in KK], float)
@@ -54,7 +129,6 @@ def odds_um_tempo(oh, od, oa, oo, ou):
     except Exception:
         return np.nan, np.nan
 
-# CORRIGIDO: usa a 1ª odd disponível e completa as vazias com as outras casas
 def col(df, *nomes):
     s = pd.Series(np.nan, index=df.index)
     for n in nomes:
@@ -99,7 +173,7 @@ def baixar(url):
         return pd.DataFrame()
 
 @st.cache_data(ttl=None, persist="disk", show_spinner=False)
-def antigas(cod, versao=3):   # CORRIGIDO: versao=3 força recálculo
+def antigas(cod, versao=3):
     dfs = [d for d in (baixar(URL.format(t=t, c=cod)) for t in TEMP_ANTIGAS) if not d.empty]
     return preparar(pd.concat(dfs, ignore_index=True)) if dfs else pd.DataFrame()
 
@@ -192,25 +266,24 @@ def modelo(g, series, K=3, prox=None):
     return res
 
 # ================= INTERFACE =================
-NOME = {"H": "CASA", "A": "VISITANTE", "D": "EMPATE", "O": "OVER", "U": "UNDER"}
-
 def mostrar_viz(v, K):
     v = v.head(K).copy()
     v["Data"] = pd.to_datetime(v["Data"]).dt.strftime("%d/%m/%Y")
-    v["Dominante do dia"] = v["Dominante do dia"].map(NOME)
+    v["Dominante do dia"] = v["Dominante do dia"].map(fmt)
     st.dataframe(v[["Rank", "Data", "Dist.", "Dominante do dia"]].round(3),
                  hide_index=True, use_container_width=True)
 
-st.title("📈 Teoria dos Retornos")
 with st.sidebar:
+    escuro = st.toggle("🌙 Tema escuro", value=True)
+    st.divider()
     K = st.number_input("Vizinhos (K)", 1, 10, 3)
-    if st.button("🔄 Atualizar temporada atual e próximos jogos"):
+    if st.button("🔄 Atualizar temporada atual e próximos jogos", use_container_width=True):
         atual.clear(); proximos.clear()
 
-fx = proximos()
+aplicar_tema("escuro" if escuro else "claro")
+st.title("📈 Teoria dos Retornos")
 
-# CORRIGIDO: próxima data = 1ª data do fixtures a partir de HOJE
-# e depois do último resultado da liga
+fx = proximos()
 HOJE = pd.Timestamp.now(tz="America/Sao_Paulo").normalize().tz_localize(None)
 ultimo_res = {}
 
@@ -251,7 +324,9 @@ aba1, aba2, aba3 = st.tabs(["🔎 Liga", "🌍 Todas as ligas", "📅 Próximos 
 
 with aba1:
     mercado = st.segmented_control("Mercado", MERCADOS, default=M_UT) or M_UT
-    opcoes = sorted(l.rsplit(" (", 1)[0] for l, v in ligas.items() if v[3] == mercado)
+    ordem = list(CODIGOS.values())
+    opcoes = sorted({l.rsplit(" (", 1)[0] for l, v in ligas.items() if v[3] == mercado},
+                    key=ordem.index)
     if not opcoes:
         st.warning("Nenhuma liga disponível para este mercado.")
         st.stop()
@@ -259,18 +334,16 @@ with aba1:
     padrao = padrao if padrao in opcoes else opcoes[0]
     liga = st.pills("Liga", opcoes, default=padrao) or padrao
     st.session_state["liga_sel"] = liga
-    lg = f"{liga} ({mercado})"
-    series, g, cod, _ = ligas[lg]
+    series, g, cod, _ = ligas[f"{liga} ({mercado})"]
     r = modelo(g, series, K, prox_data(cod))
 
     fl = fx_liga(cod)
     jp = fl[fl["data"].dt.normalize() == r["alvo"]] if not fl.empty else fl
     publicado = not jp.empty
 
-    c1, c2, c3, c4 = st.columns(4)
-    c1.metric("Jogos", r["jogos"]); c2.metric("Datas", r["N"])
-    c3.metric("Último resultado", r["ultimo"].strftime("%d/%m/%Y"))
-    c4.metric("Data analisada", r["alvo"].strftime("%d/%m/%Y") if publicado else "Próxima rodada")
+    cards(card("Jogos", r["jogos"]), card("Datas", r["N"]),
+          card("Último resultado", f"{r['ultimo']:%d/%m/%Y}"),
+          card("Data analisada", f"{r['alvo']:%d/%m/%Y}" if publicado else "Próxima rodada"))
 
     if publicado:
         st.info(f"🎯 Próxima rodada: **{r['alvo']:%d/%m/%Y}** (ainda sem resultado)")
@@ -287,28 +360,28 @@ with aba1:
         st.warning("Histórico insuficiente (precisa de mais de 29 datas).")
     else:
         p = r["prev"]
-        st.success(f"### Previsão para {rot_alvo}: **{NOME.get(p, p)}**")
+        itens = [card(f"🎯 Previsão para {rot_alvo}", fmt_html(p), "prev",
+                      f"--c:{COR.get(p, '#64748b')}")]
+        pode = nao = None
         if mercado == M_UT and p in ("H", "A"):
             pode, nao = (("Back Casa ganha um dos tempos", "Lay Casa ganha um dos tempos") if p == "H"
                          else ("Lay Visit. ganha um dos tempos", "Back Visit. ganha um dos tempos"))
-            a, b = st.columns(2)
-            a.markdown(f"✅ **Pode fazer:** {pode}")
-            b.markdown(f"❌ **Não pode fazer:** {nao}")
         elif mercado == M_OV and p in ("O", "U"):
             pode, nao = (("Back Over 2,5", "Back Under 2,5") if p == "O"
                          else ("Back Under 2,5", "Back Over 2,5"))
-            a, b = st.columns(2)
-            a.markdown(f"✅ **Pode fazer:** {pode}")
-            b.markdown(f"❌ **Não pode fazer:** {nao}")
+        if pode:
+            itens += [card("✅ Pode fazer", pode, "ok"), card("❌ Não pode fazer", nao, "no")]
+        cards(*itens)
 
         st.subheader(f"Os {K} dias mais parecidos com {rot_alvo} ({JANELA} datas anteriores)")
         mostrar_viz(r["vizJ"], K)
 
-        with st.expander(f"Referência: histórico completo → {NOME.get(r['prev_geral'], r['prev_geral'])}"):
+        with st.expander(f"Previsão usando todo o histórico: {fmt(r['prev_geral'])}"):
             mostrar_viz(r["viz"], K)
 
     st.subheader(f"Últimas {JANELA + 1} datas (inclui a analisada)")
     t = r["dia"].tail(JANELA + 1).iloc[::-1].round(3)
+    t["Dominante"] = t["Dominante"].map(fmt)
     t.index = t.index.strftime("%d/%m/%Y"); t.index.name = "Data"
     st.dataframe(t, use_container_width=True, height=450)
     st.line_chart(r["acu"])
@@ -342,16 +415,29 @@ with aba1:
     st.dataframe(j, hide_index=True, use_container_width=True)
 
 with aba2:
-    linhas = []
-    for nome_lg, (series, g, cod, _) in sorted(ligas.items()):
+    cab = (["Liga", "Mercado", "Último resultado", "Data analisada"]
+           + [f"{i+1}º" for i in range(K)] + [f"Previsão ({JANELA})", "Prev. histórico"])
+    html, faixa = [], 0
+    for cod, nome in CODIGOS.items():
+        chaves = [(m, f"{nome} ({m})") for m in MERCADOS if f"{nome} ({m})" in ligas]
+        if not chaves:
+            continue
+        iso, nome_lg = LIGAS[cod]
+        flag = f'<img class="flag" src="https://flagcdn.com/w40/{iso}.png">'
         pd_ = prox_data(cod)
-        r = modelo(g, series, K, pd_)
-        linhas.append({"Liga": nome_lg, "Último resultado": r["ultimo"].strftime("%d/%m/%Y"),
-                       "Data analisada": r["alvo"].strftime("%d/%m/%Y") if pd_ is not None
-                       and pd_ > r["ultimo"] else "Próxima rodada",
-                       **{f"{i+1}º": t for i, t in enumerate(r["top"])},
-                       f"Previsão ({JANELA})": r["prev"], "Prev. histórico": r["prev_geral"]})
-    st.dataframe(pd.DataFrame(linhas), hide_index=True, use_container_width=True)
+        for m, chave in chaves:
+            series, g, _, _ = ligas[chave]
+            r = modelo(g, series, K, pd_)
+            alvo = (f"{r['alvo']:%d/%m/%Y}" if pd_ is not None and pd_ > r["ultimo"]
+                    else "Próxima rodada")
+            cel = ([f"{flag}<b>{nome_lg}</b>", m, f"{r['ultimo']:%d/%m/%Y}", alvo]
+                   + [fmt_html(x) for x in r["top"]]
+                   + [f"<b>{fmt_html(r['prev'])}</b>", fmt_html(r["prev_geral"])])
+            html.append(f'<tr class="b{faixa}">' + "".join(f"<td>{c}</td>" for c in cel) + "</tr>")
+        faixa = 1 - faixa
+    st.markdown('<div class="tbl-wrap"><table class="tbl"><thead><tr>'
+                + "".join(f"<th>{c}</th>" for c in cab) + "</tr></thead><tbody>"
+                + "".join(html) + "</tbody></table></div>", unsafe_allow_html=True)
 
 with aba3:
     if fx.empty:
@@ -364,16 +450,16 @@ with aba3:
         t["Liga"] = t["Div"].map(CODIGOS)
         mapa = {c: prox_data(c) for c in t["Div"].unique()}
         alvo = pd.to_datetime(t["Div"].map(mapa))
-        t = t[t["data"].dt.normalize() == alvo]   # só a próxima data sem resultado de cada liga
+        t = t[t["data"].dt.normalize() == alvo]
         for m in MERCADOS:
-            t[f"Prev. {m}"] = t["Div"].map(lambda c: prevs.get(c, {}).get(m, "—"))
+            t[f"Prev. {m}"] = t["Div"].map(lambda c: fmt(prevs.get(c, {}).get(m, "—")))
         t = t.rename(columns={"OO": "Odd Over 2,5", "OU": "Odd Under 2,5"})
         if t.empty:
             st.info("Nenhum jogo sem resultado publicado no momento.")
         else:
+            t = t.sort_values("data")
+            t["data"] = t["data"].dt.strftime("%d/%m/%Y")
             st.dataframe(t[["data", "Liga", "HomeTeam", "AwayTeam", "OH", "OD", "OA",
                             "Odd Casa UT", "Odd Vis UT", "Odd Over 2,5", "Odd Under 2,5"]
-                           + [f"Prev. {m}" for m in MERCADOS]]
-                         .sort_values("data"), hide_index=True, use_container_width=True)
-            
-
+                           + [f"Prev. {m}" for m in MERCADOS]],
+                         hide_index=True, use_container_width=True)
