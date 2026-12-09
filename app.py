@@ -118,7 +118,7 @@ def modelo(g, series, K=3):
     feats, acus = {}, {}
     with np.errstate(all="ignore"):
         for s in series:
-            acu = d[s].cumsum().to_numpy(float); acu[0] = np.nan
+            acu = d[s].cumsum().to_numpy(dtype=float, copy=True); acu[0] = np.nan
             acus[s] = acu
             hull = wma(2 * wma(acu, p, NC) - wma(acu, p, NL), p, NH)
             prev = np.r_[np.nan, hull[:-1]]
