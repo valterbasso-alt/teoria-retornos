@@ -376,17 +376,4 @@ with aba3:
                            + [f"Prev. {m}" for m in MERCADOS]]
                          .sort_values("data"), hide_index=True, use_container_width=True)
             
-with st.sidebar.expander("🧪 Fixtures bruto"):
-    raw = baixar(URL_FIX)
-    st.write("Linhas:", len(raw))
-    st.write("Colunas:", list(raw.columns)[:12])
-    if "Div" in raw.columns:
-        st.write("Ligas:", sorted(raw["Div"].astype(str).str.strip().unique()))
-        st.dataframe(raw[raw["Div"].astype(str).str.strip() == "SP2"].head(10),
-                     hide_index=True)
-    st.write("URL:", URL_FIX)
-    st.write("SP2 em CODIGOS?", "SP2" in CODIGOS)
-    datas = pd.to_datetime(raw["Date"], dayfirst=True, errors="coerce")
-    st.write("Datas lidas:", datas.dt.strftime("%d/%m/%Y").unique().tolist())
-    st.write("Hoje (app):", pd.Timestamp.today().strftime("%d/%m/%Y"))
 
