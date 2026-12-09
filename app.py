@@ -72,10 +72,8 @@ def preparar(df):
     od = [odds_um_tempo(*v) for v in zip(df.OH, df.OD, df.OA, df.OO, df.OU)]
     df["Odd Casa UT"] = [o[0] for o in od]; df["Odd Vis UT"] = [o[1] for o in od]
     if "FTR" in df.columns:
-        # Jogo todo (1X2)
         for s, o in (("H", "OH"), ("D", "OD"), ("A", "OA")):
             df[s] = np.where(df["FTR"] == s, 100 * df[o] - 100, -100)
-        # Ganha um dos tempos
         for c in ("HTHG", "HTAG", "FTHG", "FTAG"):
             df[c] = col(df, c)
         h2, a2 = df.FTHG - df.HTHG, df.FTAG - df.HTAG
@@ -83,7 +81,6 @@ def preparar(df):
         ok = df[["HTHG", "HTAG", "FTHG", "FTAG"]].notna().all(axis=1)
         df["UH"] = np.where(ok, np.where(cv, 100 * df["Odd Casa UT"] - 100, -100), np.nan)
         df["UA"] = np.where(ok, np.where(vv, 100 * df["Odd Vis UT"] - 100, -100), np.nan)
-        # Over / Under 2,5
         gols = df.FTHG + df.FTAG
         ok2 = gols.notna() & df.OO.notna() & df.OU.notna()
         df["O"] = np.where(ok2, np.where(gols >= 3, 100 * df.OO - 100, -100), np.nan)
@@ -176,8 +173,8 @@ def modelo(g, series, K=3):
         val = [t for t in top if t != "—"]
         return top, (pd.Series(val).mode().iat[0] if val else "—")
 
-    viz = vizinhos(Z.iloc[ini:N - 1])                           # histórico completo
-    vizJ = vizinhos(Z.iloc[max(ini, N - 1 - JANELA):N - 1])     # 101 datas anteriores
+    viz = vizinhos(Z.iloc[ini:N - 1])
+    vizJ = vizinhos(Z.iloc[max(ini, N - 1 - JANELA):N - 1])
     _, prev_geral = previsao(viz)
     top, prev = previsao(vizJ)
 
@@ -272,6 +269,34 @@ with aba1:
     t.index = t.index.strftime("%d/%m/%Y"); t.index.name = "Data"
     st.dataframe(t, use_container_width=True, height=450)
     st.line_chart(r["acu"])
+
+    # ---------- JOGOS DE CADA DATA ----------
+    st.subheader("🔍 Jogos de cada data")
+    hist = pd.concat([antigas(cod), atual(cod)], ignore_index=True)
+    hist["dia"] = hist["data"].dt.normalize()
+    datas = list(r["dia"].tail(JANELA + 1).index[::-1])
+    top_d = set(pd.to_datetime(r["vizJ"]["Data"].head(K))) if r["vizJ"] is not None else set()
+
+    def rotulo(d):
+        if d == datas[0]:
+            return f"{d:%d/%m/%Y}  🟢 dia atual"
+        return f"{d:%d/%m/%Y}  ⭐ parecido" if d in top_d else f"{d:%d/%m/%Y}"
+
+    extras = {M_UT: ["Odd Casa UT", "Odd Vis UT", "UH", "UA"],
+              M_JT: ["OH", "OD", "OA", "H", "D", "A"],
+              M_OV: ["OO", "OU", "O", "U"]}[mercado]
+    cols = ["data", "HomeTeam", "AwayTeam", "HTHG", "HTAG", "FTHG", "FTAG"] + extras
+
+    todos = st.toggle(f"Mostrar jogos de todas as {JANELA + 1} datas")
+    if todos:
+        j = hist[hist["dia"].isin(datas)]
+    else:
+        escolha = st.selectbox("Data", datas, format_func=rotulo)
+        j = hist[hist["dia"] == escolha]
+    j = j[[c for c in cols if c in j.columns]].sort_values("data", ascending=False)
+    j["data"] = j["data"].dt.strftime("%d/%m/%Y")
+    st.caption(f"{len(j)} jogos")
+    st.dataframe(j, hide_index=True, use_container_width=True)
 
 with aba2:
     linhas = []
