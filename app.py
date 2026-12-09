@@ -377,7 +377,6 @@ with aba3:
                          .sort_values("data"), hide_index=True, use_container_width=True)
             
 with st.sidebar.expander("🧪 Fixtures bruto"):
-    st.cache_data.clear()
     raw = baixar(URL_FIX)
     st.write("Linhas:", len(raw))
     st.write("Colunas:", list(raw.columns)[:12])
