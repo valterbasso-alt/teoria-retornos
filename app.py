@@ -209,10 +209,18 @@ with st.sidebar:
 
 fx = proximos()
 
-def prox_data(cod):
+# NOVO: próxima data = 1ª data do fixtures DEPOIS do último resultado da liga
+ultimo_res = {}
+
+def fx_liga(cod):
     if fx.empty:
-        return None
+        return fx
     p = fx[fx["Div"] == cod]
+    ult = ultimo_res.get(cod)
+    return p[p["data"].dt.normalize() > ult] if ult is not None else p
+
+def prox_data(cod):
+    p = fx_liga(cod)
     return p["data"].min().normalize() if not p.empty else None
 
 ligas = {}
@@ -221,6 +229,7 @@ with st.spinner("Carregando ligas (a 1ª vez demora alguns minutos)..."):
         h = pd.concat([antigas(cod), atual(cod)], ignore_index=True)
         if h.empty or "H" not in h.columns:
             continue
+        ultimo_res[cod] = h["data"].max().normalize()   # NOVO
         if {"UH", "UA"}.issubset(h.columns):
             ut = h[["data", "UH", "UA"]].rename(columns={"UH": "H", "UA": "A"}).dropna()
             if not ut.empty:
@@ -302,7 +311,7 @@ with aba1:
 
     # ---------- JOGOS DE CADA DATA ----------
     st.subheader("🔍 Jogos de cada data")
-    fx_l = fx[fx["Div"] == cod] if not fx.empty else pd.DataFrame()
+    fx_l = fx_liga(cod)   # NOVO: só jogos sem resultado
     hist = pd.concat([antigas(cod), atual(cod), fx_l], ignore_index=True)
     hist["dia"] = hist["data"].dt.normalize()
     datas = list(r["dia"].tail(JANELA + 1).index[::-1])
@@ -350,12 +359,17 @@ with aba3:
             prevs[cod][m] = modelo(g, series, K, prox_data(cod))["prev"]
         t = fx.copy()
         t["Liga"] = t["Div"].map(CODIGOS)
-        alvo = t.groupby("Div")["data"].transform("min").dt.normalize()
-        t = t[t["data"].dt.normalize() == alvo]   # só a próxima data de cada liga
+        # NOVO: só a próxima data SEM resultado de cada liga
+        mapa = {c: prox_data(c) for c in t["Div"].unique()}
+        alvo = pd.to_datetime(t["Div"].map(mapa))
+        t = t[t["data"].dt.normalize() == alvo]
         for m in MERCADOS:
             t[f"Prev. {m}"] = t["Div"].map(lambda c: prevs.get(c, {}).get(m, "—"))
         t = t.rename(columns={"OO": "Odd Over 2,5", "OU": "Odd Under 2,5"})
-        st.dataframe(t[["data", "Liga", "HomeTeam", "AwayTeam", "OH", "OD", "OA",
-                        "Odd Casa UT", "Odd Vis UT", "Odd Over 2,5", "Odd Under 2,5"]
-                       + [f"Prev. {m}" for m in MERCADOS]]
-                     .sort_values("data"), hide_index=True, use_container_width=True)
+        if t.empty:
+            st.info("Nenhum jogo sem resultado publicado no momento.")
+        else:
+            st.dataframe(t[["data", "Liga", "HomeTeam", "AwayTeam", "OH", "OD", "OA",
+                            "Odd Casa UT", "Odd Vis UT", "Odd Over 2,5", "Odd Under 2,5"]
+                           + [f"Prev. {m}" for m in MERCADOS]]
+                         .sort_values("data"), hide_index=True, use_container_width=True)
