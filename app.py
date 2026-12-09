@@ -38,7 +38,7 @@ MERCADOS = [M_UT, M_JT, M_OV]
 # ================= VISUAL =================
 NOME = {"H": "CASA", "A": "VISITANTE", "D": "EMPATE", "O": "OVER", "U": "UNDER"}
 DOT = {"H": "🟢", "A": "🔵", "D": "🟡", "O": "🟠", "U": "🟣"}
-COR = {"H": "#22c55e", "A": "#3b82f6", "D": "#eab308", "O": "#f97316", "U": "#a855f7"}
+COR = {"H": "#16a34a", "A": "#2563eb", "D": "#eab308", "O": "#ea580c", "U": "#9333ea"}
 
 def fmt(p):   # texto com bolinha (para tabelas nativas)
     return f"{DOT[p]} {NOME[p]}" if p in NOME else "—"
@@ -51,15 +51,18 @@ def fmt_html(p):   # bolinha em HTML (tabela e cartões)
 TEMAS = {
     "escuro": dict(bg="#0f172a", surface="#1e293b", head="#0b1220", text="#e2e8f0",
                    muted="#94a3b8", border="#334155", band0="#1e293b", band1="#162033",
-                   hover="#2b3d5c", accent="#22c55e"),
-    "claro": dict(bg="#f8fafc", surface="#ffffff", head="#eef2f7", text="#0f172a",
-                  muted="#64748b", border="#e2e8f0", band0="#ffffff", band1="#f1f5f9",
-                  hover="#dbeafe", accent="#2563eb"),
+                   hover="#2b3d5c", accent="#22c55e", inp="#0f172a"),
+    "claro": dict(bg="#f1f5f9", surface="#ffffff", head="#e2e8f0", text="#0f172a",
+                  muted="#475569", border="#cbd5e1", band0="#ffffff", band1="#e9eef5",
+                  hover="#bfdbfe", accent="#2563eb", inp="#ffffff"),
 }
 
 CSS = """
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
-html, body, .stApp, .stApp * {font-family:'Inter',sans-serif;}
+.stApp, .stApp p, .stApp div, .stApp label, .stApp input, .stApp button, .stApp th, .stApp td,
+.stApp h1, .stApp h2, .stApp h3 {font-family:'Inter',sans-serif;}
+[data-testid="stIconMaterial"], .material-symbols-rounded, .material-icons
+  {font-family:'Material Symbols Rounded' !important;}
 .stApp {background:var(--bg); color:var(--text);}
 [data-testid="stSidebar"] {background:var(--surface); border-right:1px solid var(--border);}
 [data-testid="stHeader"] {background:transparent;}
@@ -67,23 +70,40 @@ html, body, .stApp, .stApp * {font-family:'Inter',sans-serif;}
 .stApp h1 {font-weight:700; letter-spacing:-.02em;}
 .block-container {padding-top:2rem; max-width:1500px;}
 div[data-testid="stVerticalBlock"] {gap:1.1rem;}
+/* não "apagar" a tela durante o carregamento */
+[data-stale="true"], .stale-element {opacity:1 !important; transition:none !important;}
+/* componentes seguem o tema */
+[data-baseweb="input"], [data-baseweb="input"] input, [data-baseweb="select"] > div,
+[data-testid="stNumberInput"] button {background:var(--inp) !important; color:var(--text) !important;
+  border-color:var(--border) !important;}
+.stButton button {background:var(--inp); color:var(--text); border:1px solid var(--border); font-weight:600;}
+.stButton button:hover {border-color:var(--accent); color:var(--accent);}
+[data-testid="stWidgetLabel"] p, [data-testid="stToggle"] p {color:var(--text) !important; font-weight:500;}
+.stTabs [data-baseweb="tab"] p {color:var(--muted); font-weight:600;}
+.stTabs [aria-selected="true"] p {color:var(--text);}
 .cards {display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:14px; margin:6px 0 10px;}
 .card {background:var(--surface); border:1px solid var(--border); border-radius:14px;
-       padding:16px 20px; box-shadow:0 4px 14px rgba(0,0,0,.10);}
-.card-t {font-size:.78rem; color:var(--muted); text-transform:uppercase; letter-spacing:.05em;}
+       padding:16px 20px; box-shadow:0 4px 14px rgba(0,0,0,.08);}
+.card-t {font-size:.78rem; color:var(--muted); text-transform:uppercase; letter-spacing:.05em; font-weight:600;}
 .card-v {font-size:1.35rem; font-weight:700; margin-top:6px; color:var(--text);}
 .card.prev {border-left:6px solid var(--c);}
 .card.prev .card-v {font-size:1.7rem;}
-.card.ok {border-left:6px solid #22c55e;} .card.no {border-left:6px solid #ef4444;}
-.dot {display:inline-block; width:12px; height:12px; border-radius:50%; margin-right:8px; vertical-align:middle;}
-.tbl-wrap {max-height:680px; overflow:auto; border:1px solid var(--border); border-radius:14px;}
-.tbl {width:100%; border-collapse:collapse; font-size:.9rem;}
-.tbl th {position:sticky; top:0; z-index:1; background:var(--head); color:var(--text); text-align:left;
-         padding:13px 16px; font-weight:600; border-bottom:2px solid var(--border); white-space:nowrap;}
-.tbl td {padding:11px 16px; border-bottom:1px solid var(--border); color:var(--text); white-space:nowrap;}
+.card.ok {border-left:6px solid #16a34a;} .card.no {border-left:6px solid #dc2626;}
+.dot {display:inline-block; width:12px; height:12px; border-radius:50%; margin-right:8px;
+      vertical-align:middle; box-shadow:0 0 0 1px rgba(0,0,0,.18);}
+.viz .dot {width:15px; height:15px; margin-right:5px; cursor:help;}
+.tbl-wrap {max-height:680px; overflow:auto; border:1px solid var(--border); border-radius:14px;
+           background:var(--surface);}
+.tbl {width:100%; border-collapse:separate; border-spacing:0; font-size:.9rem;}
+.tbl th {position:sticky; top:0; z-index:2; background:var(--head); color:var(--text); text-align:left;
+         padding:12px 12px; font-weight:700; border-bottom:2px solid var(--border); white-space:nowrap;}
+.tbl td {padding:10px 12px; border-bottom:1px solid var(--border); color:var(--text); white-space:nowrap;}
+.tbl th:first-child, .tbl td:first-child {position:sticky; left:0; border-right:1px solid var(--border);}
+.tbl td:first-child {z-index:1;} .tbl th:first-child {z-index:3;}
 .tbl tr.b0 td {background:var(--band0);} .tbl tr.b1 td {background:var(--band1);}
 .tbl tbody tr:hover td {background:var(--hover); transition:background .15s;}
-.flag {width:22px; height:15px; border-radius:3px; margin-right:9px; vertical-align:middle; object-fit:cover;}
+.flag {width:22px; height:15px; border-radius:3px; margin-right:9px; vertical-align:middle;
+       object-fit:cover; box-shadow:0 0 0 1px rgba(0,0,0,.15);}
 """
 
 def aplicar_tema(nome):
@@ -97,6 +117,32 @@ def cards(*itens):
 def card(titulo, valor, classe="", estilo=""):
     return (f'<div class="card {classe}" style="{estilo}"><div class="card-t">{titulo}</div>'
             f'<div class="card-v">{valor}</div></div>')
+
+def tabela(cab, linhas):   # linhas = [(faixa, [células])]
+    corpo = "".join(f'<tr class="b{f}">' + "".join(f"<td>{c}</td>" for c in cel) + "</tr>"
+                    for f, cel in linhas)
+    st.markdown('<div class="tbl-wrap"><table class="tbl"><thead><tr>'
+                + "".join(f"<th>{c}</th>" for c in cab) + "</tr></thead><tbody>"
+                + corpo + "</tbody></table></div>", unsafe_allow_html=True)
+
+def viz_html(r, K):   # bolinhas dos vizinhos com tooltip
+    if r["vizJ"] is None:
+        return "—"
+    out = []
+    for i, (_, v) in enumerate(r["vizJ"].head(K).iterrows()):
+        p = v["Dominante do dia"]
+        out.append(f'<span class="dot" style="background:{COR.get(p, "#94a3b8")}" '
+                   f'title="{i+1}º – {pd.Timestamp(v["Data"]):%d/%m/%Y} – {NOME.get(p, "—")}"></span>')
+    return '<span class="viz">' + "".join(out) + "</span>"
+
+def acao(mercado, p):   # (pode, não pode)
+    if mercado == M_UT and p in ("H", "A"):
+        return (("Back Casa ganha um dos tempos", "Lay Casa ganha um dos tempos") if p == "H"
+                else ("Lay Visit. ganha um dos tempos", "Back Visit. ganha um dos tempos"))
+    if mercado == M_OV and p in ("O", "U"):
+        return (("Back Over 2,5", "Back Under 2,5") if p == "O"
+                else ("Back Under 2,5", "Back Over 2,5"))
+    return None, None
 
 # ================= ODD ESTIMADA "GANHA UM DOS TEMPOS" =================
 KK = np.arange(11); FAT = np.array([math.factorial(k) for k in KK], float)
@@ -265,6 +311,10 @@ def modelo(g, series, K=3, prox=None):
     res.update(viz=viz, vizJ=vizJ, top=top, prev=prev, prev_geral=prev_geral, dia=dia)
     return res
 
+def unanime(r):
+    t = r["top"]
+    return r["vizJ"] is not None and "—" not in t and len(set(t)) == 1
+
 # ================= INTERFACE =================
 def mostrar_viz(v, K):
     v = v.head(K).copy()
@@ -299,7 +349,7 @@ def prox_data(cod):
     p = fx_liga(cod)
     return p["data"].min().normalize() if not p.empty else None
 
-ligas = {}
+ligas, RES, PROX = {}, {}, {}
 with st.spinner("Carregando ligas (a 1ª vez demora alguns minutos)..."):
     for cod, nome in CODIGOS.items():
         h = pd.concat([antigas(cod), atual(cod)], ignore_index=True)
@@ -315,13 +365,70 @@ with st.spinner("Carregando ligas (a 1ª vez demora alguns minutos)..."):
             ov = h[["data", "O", "U"]].dropna()
             if not ov.empty:
                 ligas[f"{nome} ({M_OV})"] = (["O", "U"], ov, cod, M_OV)
+    for cod in CODIGOS:
+        PROX[cod] = prox_data(cod)
+    for chave, (series, g, cod, _) in ligas.items():   # calcula uma vez só
+        RES[chave] = modelo(g, series, K, PROX[cod])
 
 if not ligas:
     st.error("Não foi possível baixar os dados. Tente novamente mais tarde.")
     st.stop()
 
-aba1, aba2, aba3 = st.tabs(["🔎 Liga", "🌍 Todas as ligas", "📅 Próximos jogos"])
+def rot_alvo(cod, r):
+    pd_ = PROX.get(cod)
+    return f"{r['alvo']:%d/%m}" if pd_ is not None and pd_ > r["ultimo"] else "Próx. rodada"
 
+def celula_liga(cod):
+    iso, nome_lg = LIGAS[cod]
+    return f'<img class="flag" src="https://flagcdn.com/w40/{iso}.png"><b>{nome_lg}</b>'
+
+UNAN = [(ch, ligas[ch][2], ligas[ch][3], r) for ch, r in RES.items() if unanime(r)]
+UNAN.sort(key=lambda x: (x[3]["prev"] != x[3]["prev_geral"],
+                         list(CODIGOS).index(x[1]), MERCADOS.index(x[2])))
+
+aba0, aba1, aba2, aba3 = st.tabs([f"⭐ Unânimes ({len(UNAN)})", "🔎 Liga",
+                                  "🌍 Todas as ligas", "📅 Próximos jogos"])
+
+# ---------- UNÂNIMES ----------
+with aba0:
+    if not UNAN:
+        st.info(f"Nenhuma liga com os {K} vizinhos apontando o mesmo resultado.")
+    else:
+        fortes = sum(r["prev"] == r["prev_geral"] for *_, r in UNAN)
+        st.caption(f"Ligas e mercados em que os **{K} vizinhos** apontam o mesmo resultado. "
+                   f"✅ = o histórico completo também concorda ({fortes} de {len(UNAN)}).")
+        linhas = []
+        for i, (ch, cod, m, r) in enumerate(UNAN):
+            pode, nao = acao(m, r["prev"])
+            linhas.append((i % 2, [celula_liga(cod), m, f"<b>{fmt_html(r['prev'])}</b>",
+                                   viz_html(r, K), "✅" if r["prev"] == r["prev_geral"] else "❌",
+                                   pode or "—", nao or "—", rot_alvo(cod, r)]))
+        tabela(["Liga", "Mercado", "Unanimidade", "Vizinhos", "Bate c/ histórico?",
+                "✅ Pode fazer", "❌ Não pode fazer", "Analisada"], linhas)
+
+        st.subheader("📅 Jogos da rodada (ligas unânimes)")
+        cods = {cod for _, cod, _, _ in UNAN}
+        if fx.empty:
+            st.info("Jogos ainda não publicados.")
+        else:
+            j = fx[fx["Div"].isin(cods)].copy()
+            j = j[j["data"].dt.normalize() == pd.to_datetime(j["Div"].map(PROX))]
+            if j.empty:
+                st.info("Os jogos dessas ligas ainda não foram publicados.")
+            else:
+                desc = {}
+                for _, cod, m, r in UNAN:
+                    desc.setdefault(cod, []).append(f"{m}: {fmt(r['prev'])}")
+                j["Liga"] = j["Div"].map(CODIGOS)
+                j["Unânime"] = j["Div"].map(lambda c: " | ".join(desc[c]))
+                j = j.sort_values("data")
+                j["data"] = j["data"].dt.strftime("%d/%m/%Y")
+                j = j.rename(columns={"OO": "Odd Over 2,5", "OU": "Odd Under 2,5"})
+                st.dataframe(j[["data", "Liga", "HomeTeam", "AwayTeam", "Unânime", "OH", "OD", "OA",
+                                "Odd Casa UT", "Odd Vis UT", "Odd Over 2,5", "Odd Under 2,5"]],
+                             hide_index=True, use_container_width=True)
+
+# ---------- LIGA ----------
 with aba1:
     mercado = st.segmented_control("Mercado", MERCADOS, default=M_UT) or M_UT
     ordem = list(CODIGOS.values())
@@ -335,7 +442,7 @@ with aba1:
     liga = st.pills("Liga", opcoes, default=padrao) or padrao
     st.session_state["liga_sel"] = liga
     series, g, cod, _ = ligas[f"{liga} ({mercado})"]
-    r = modelo(g, series, K, prox_data(cod))
+    r = RES[f"{liga} ({mercado})"]
 
     fl = fx_liga(cod)
     jp = fl[fl["data"].dt.normalize() == r["alvo"]] if not fl.empty else fl
@@ -355,25 +462,21 @@ with aba1:
                    f"{r['ultimo']:%d/%m/%Y}. Os jogos e as odds ainda não foram publicados; "
                    "eles aparecem sozinhos quando o site publicar.")
 
-    rot_alvo = f"{r['alvo']:%d/%m/%Y}" if publicado else "a próxima rodada"
+    rot = f"{r['alvo']:%d/%m/%Y}" if publicado else "a próxima rodada"
     if r["vizJ"] is None:
         st.warning("Histórico insuficiente (precisa de mais de 29 datas).")
     else:
         p = r["prev"]
-        itens = [card(f"🎯 Previsão para {rot_alvo}", fmt_html(p), "prev",
+        itens = [card(f"🎯 Previsão para {rot}", fmt_html(p), "prev",
                       f"--c:{COR.get(p, '#64748b')}")]
-        pode = nao = None
-        if mercado == M_UT and p in ("H", "A"):
-            pode, nao = (("Back Casa ganha um dos tempos", "Lay Casa ganha um dos tempos") if p == "H"
-                         else ("Lay Visit. ganha um dos tempos", "Back Visit. ganha um dos tempos"))
-        elif mercado == M_OV and p in ("O", "U"):
-            pode, nao = (("Back Over 2,5", "Back Under 2,5") if p == "O"
-                         else ("Back Under 2,5", "Back Over 2,5"))
+        pode, nao = acao(mercado, p)
         if pode:
             itens += [card("✅ Pode fazer", pode, "ok"), card("❌ Não pode fazer", nao, "no")]
         cards(*itens)
+        if unanime(r):
+            st.success(f"⭐ Unanimidade: os {K} vizinhos apontam {fmt(p)}")
 
-        st.subheader(f"Os {K} dias mais parecidos com {rot_alvo} ({JANELA} datas anteriores)")
+        st.subheader(f"Os {K} dias mais parecidos com {rot} ({JANELA} datas anteriores)")
         mostrar_viz(r["vizJ"], K)
 
         with st.expander(f"Previsão usando todo o histórico: {fmt(r['prev_geral'])}"):
@@ -414,43 +517,34 @@ with aba1:
     st.caption(f"{len(j)} jogos")
     st.dataframe(j, hide_index=True, use_container_width=True)
 
+# ---------- TODAS AS LIGAS ----------
 with aba2:
-    cab = (["Liga", "Mercado", "Último resultado", "Data analisada"]
-           + [f"{i+1}º" for i in range(K)] + [f"Previsão ({JANELA})", "Prev. histórico"])
-    html, faixa = [], 0
+    st.caption("Passe o mouse sobre as bolinhas para ver a posição, a data e o resultado de cada vizinho.")
+    linhas, faixa = [], 0
     for cod, nome in CODIGOS.items():
-        chaves = [(m, f"{nome} ({m})") for m in MERCADOS if f"{nome} ({m})" in ligas]
+        chaves = [(m, f"{nome} ({m})") for m in MERCADOS if f"{nome} ({m})" in RES]
         if not chaves:
             continue
-        iso, nome_lg = LIGAS[cod]
-        flag = f'<img class="flag" src="https://flagcdn.com/w40/{iso}.png">'
-        pd_ = prox_data(cod)
         for m, chave in chaves:
-            series, g, _, _ = ligas[chave]
-            r = modelo(g, series, K, pd_)
-            alvo = (f"{r['alvo']:%d/%m/%Y}" if pd_ is not None and pd_ > r["ultimo"]
-                    else "Próxima rodada")
-            cel = ([f"{flag}<b>{nome_lg}</b>", m, f"{r['ultimo']:%d/%m/%Y}", alvo]
-                   + [fmt_html(x) for x in r["top"]]
-                   + [f"<b>{fmt_html(r['prev'])}</b>", fmt_html(r["prev_geral"])])
-            html.append(f'<tr class="b{faixa}">' + "".join(f"<td>{c}</td>" for c in cel) + "</tr>")
+            r = RES[chave]
+            linhas.append((faixa, [celula_liga(cod), m, f"<b>{fmt_html(r['prev'])}</b>",
+                                   fmt_html(r["prev_geral"]), viz_html(r, K),
+                                   f"{r['ultimo']:%d/%m}", rot_alvo(cod, r)]))
         faixa = 1 - faixa
-    st.markdown('<div class="tbl-wrap"><table class="tbl"><thead><tr>'
-                + "".join(f"<th>{c}</th>" for c in cab) + "</tr></thead><tbody>"
-                + "".join(html) + "</tbody></table></div>", unsafe_allow_html=True)
+    tabela(["Liga", "Mercado", f"Previsão ({JANELA})", "Prev. histórico",
+            f"Vizinhos ({K})", "Último", "Analisada"], linhas)
 
+# ---------- PRÓXIMOS JOGOS ----------
 with aba3:
     if fx.empty:
         st.info("Nenhum jogo futuro disponível no momento.")
     else:
         prevs = {c: {} for c in CODIGOS}
-        for nome_lg, (series, g, cod, m) in ligas.items():
-            prevs[cod][m] = modelo(g, series, K, prox_data(cod))["prev"]
+        for chave, (_, _, cod, m) in ligas.items():
+            prevs[cod][m] = RES[chave]["prev"]
         t = fx.copy()
         t["Liga"] = t["Div"].map(CODIGOS)
-        mapa = {c: prox_data(c) for c in t["Div"].unique()}
-        alvo = pd.to_datetime(t["Div"].map(mapa))
-        t = t[t["data"].dt.normalize() == alvo]
+        t = t[t["data"].dt.normalize() == pd.to_datetime(t["Div"].map(PROX))]
         for m in MERCADOS:
             t[f"Prev. {m}"] = t["Div"].map(lambda c: fmt(prevs.get(c, {}).get(m, "—")))
         t = t.rename(columns={"OO": "Odd Over 2,5", "OU": "Odd Under 2,5"})
