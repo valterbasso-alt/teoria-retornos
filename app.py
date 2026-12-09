@@ -138,8 +138,12 @@ def modelo(g, series, K=3):
         norm[k] = n_
     Z = pd.DataFrame(norm, index=d.index)
     dom = d[series].idxmax(axis=1)
+    dia = d.copy()
+    for s in series:
+        dia[s + "acu"] = acus[s]
+    dia["Dominante"] = dom
     res = {"N": N, "jogos": len(g), "acu": pd.DataFrame(acus, index=d.index),
-           "ultimo": d.index[-1], "viz": None, "prev": "—"}
+           "ultimo": d.index[-1], "viz": None, "prev": "—", "dia": dia}
     if N - 1 <= ini:
         return res
     hist = Z.iloc[ini:N - 1]
@@ -180,17 +184,40 @@ fx = proximos()
 aba1, aba2, aba3 = st.tabs(["🔎 Liga", "🌍 Todas as ligas", "📅 Próximos jogos"])
 
 with aba1:
-    lg = st.selectbox("Liga", sorted(ligas))
+    mercado = st.radio("Mercado", ["um tempo", "1X2"], horizontal=True)
+    opcoes = sorted(l for l in ligas if f"({mercado})" in l)
+    lg = st.selectbox("Liga", opcoes)
     series, g, cod = ligas[lg]
     r = modelo(g, series, K)
-    c1, c2, c3, c4 = st.columns(4)
-    c1.metric("Jogos (M)", r["jogos"]); c2.metric("Datas (N)", r["N"])
-    c3.metric("Último dia", r["ultimo"].strftime("%d/%m/%Y")); c4.metric("Previsão", r["prev"])
+
+    c1, c2, c3 = st.columns(3)
+    c1.metric("Jogos", r["jogos"]); c2.metric("Datas", r["N"])
+    c3.metric("Último dia", r["ultimo"].strftime("%d/%m/%Y"))
+
     if r["viz"] is None:
         st.warning("Histórico insuficiente (precisa de mais de 28 datas).")
     else:
-        st.write("**Top vizinhos:** " + " · ".join(f"{i+1}º → {t}" for i, t in enumerate(r["top"])))
-        st.dataframe(r["viz"].head(10), hide_index=True, use_container_width=True)
+        nome = {"H": "CASA", "A": "VISITANTE", "D": "EMPATE"}
+        p = r["prev"]
+        st.success(f"### Previsão para o próximo dia: **{nome.get(p, p)}**")
+        if mercado == "um tempo" and p in ("H", "A"):
+            pode, nao = (("Back Casa vence um tempo", "Lay Casa vence um tempo") if p == "H"
+                         else ("Lay Visit. vence um tempo", "Back Visit. vence um tempo"))
+            a, b = st.columns(2)
+            a.markdown(f"✅ **Pode fazer:** {pode}")
+            b.markdown(f"❌ **Não pode fazer:** {nao}")
+
+        st.subheader(f"Os {K} dias mais parecidos com hoje")
+        v = r["viz"].head(K).copy()
+        v["Resultado dia seguinte"] = v["Resultado dia seguinte"].map(nome)
+        v["Data"] = pd.to_datetime(v["Data"]).dt.strftime("%d/%m/%Y")
+        st.dataframe(v[["Rank", "Data", "Dist.", "Resultado dia seguinte"]].round(3),
+                     hide_index=True, use_container_width=True)
+
+    st.subheader("Últimas 100 datas")
+    t = r["dia"].tail(100).iloc[::-1].round(0)
+    t.index = t.index.strftime("%d/%m/%Y"); t.index.name = "Data"
+    st.dataframe(t, use_container_width=True, height=450)
     st.line_chart(r["acu"])
 
 with aba2:
@@ -217,4 +244,3 @@ with aba3:
         st.dataframe(t[["data", "Liga", "HomeTeam", "AwayTeam", "OH", "OD", "OA",
                         "Odd Casa UT", "Odd Vis UT", "Prev. 1X2", "Prev. um tempo"]]
                      .sort_values("data"), hide_index=True, use_container_width=True)
-
