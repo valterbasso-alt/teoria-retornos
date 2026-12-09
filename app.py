@@ -139,7 +139,6 @@ def modelo(g, series, K=3):
         norm[k] = n_
     Z = pd.DataFrame(norm, index=d.index)
     dom = d[series].idxmax(axis=1)
-    seg = dom.shift(-1)
 
     dia = d.copy()
     for s in series:
@@ -155,17 +154,17 @@ def modelo(g, series, K=3):
         dist = (h - Z.iloc[-1]).abs().sum(axis=1)
         return pd.DataFrame({"Data": h.index, "Dist.": dist.values,
                              "Rank": dist.rank(method="min").astype(int).values,
-                             "Resultado dia seguinte": seg.loc[h.index].values}
+                             "Dominante do dia": dom.loc[h.index].values}
                             ).sort_values(["Rank", "Data"], ascending=[True, False])
 
     def previsao(v):
-        top = v["Resultado dia seguinte"].head(K).tolist()
+        top = v["Dominante do dia"].head(K).tolist()
         top += ["—"] * (K - len(top))
         val = [t for t in top if t != "—"]
         return top, (pd.Series(val).mode().iat[0] if val else "—")
 
     viz = vizinhos(Z.iloc[ini:N - 1])                           # histórico completo
-    vizJ = vizinhos(Z.iloc[max(ini, N - 1 - JANELA):N - 1])     # últimas 101 datas
+    vizJ = vizinhos(Z.iloc[max(ini, N - 1 - JANELA):N - 1])     # 101 datas anteriores
     _, prev_geral = previsao(viz)
     top, prev = previsao(vizJ)
 
@@ -180,8 +179,8 @@ NOME = {"H": "CASA", "A": "VISITANTE", "D": "EMPATE"}
 def mostrar_viz(v, K):
     v = v.head(K).copy()
     v["Data"] = pd.to_datetime(v["Data"]).dt.strftime("%d/%m/%Y")
-    v["Resultado dia seguinte"] = v["Resultado dia seguinte"].map(NOME)
-    st.dataframe(v[["Rank", "Data", "Dist.", "Resultado dia seguinte"]].round(3),
+    v["Dominante do dia"] = v["Dominante do dia"].map(NOME)
+    st.dataframe(v[["Rank", "Data", "Dist.", "Dominante do dia"]].round(3),
                  hide_index=True, use_container_width=True)
 
 st.title("📈 Teoria dos Retornos")
@@ -221,7 +220,7 @@ with aba1:
         st.warning("Histórico insuficiente (precisa de mais de 28 datas).")
     else:
         p = r["prev"]
-        st.success(f"### Previsão para o próximo dia: **{NOME.get(p, p)}**")
+        st.success(f"### Previsão: **{NOME.get(p, p)}**")
         if mercado == "um tempo" and p in ("H", "A"):
             pode, nao = (("Back Casa vence um tempo", "Lay Casa vence um tempo") if p == "H"
                          else ("Lay Visit. vence um tempo", "Back Visit. vence um tempo"))
@@ -229,7 +228,7 @@ with aba1:
             a.markdown(f"✅ **Pode fazer:** {pode}")
             b.markdown(f"❌ **Não pode fazer:** {nao}")
 
-        st.subheader(f"Os {K} dias mais parecidos com hoje (últimas {JANELA} datas)")
+        st.subheader(f"Os {K} dias mais parecidos com hoje ({JANELA} datas anteriores)")
         mostrar_viz(r["vizJ"], K)
 
         with st.expander(f"Referência: histórico completo → {NOME.get(r['prev_geral'], r['prev_geral'])}"):
