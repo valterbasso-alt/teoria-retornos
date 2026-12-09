@@ -3,10 +3,11 @@ import numpy as np, pandas as pd, streamlit as st
 
 st.set_page_config(page_title="Teoria dos Retornos", layout="wide")
 NL, NC, NH, JI, JV, JN = 16, 8, 4, 5, 10, 5
+JANELA = 101   # datas anteriores usadas na busca (101 + atual = 102)
 
 # ================= CONFIGURAÇÃO =================
-TEMP_ANTIGAS = ["2122", "2223", "2324", "2425", "2526"]   # baixa 1 vez
-TEMP_ATUAL = "2627"                                        # atualiza a cada 6h
+TEMP_ANTIGAS = ["2122", "2223", "2324", "2425", "2526"]
+TEMP_ATUAL = "2627"
 CODIGOS = {
     "E0": "Inglaterra 1", "E1": "Inglaterra 2", "E2": "Inglaterra 3",
     "E3": "Inglaterra 4", "EC": "Inglaterra Conference",
@@ -76,7 +77,7 @@ def preparar(df):
         df["UA"] = np.where(ok, np.where(vv, 100 * df["Odd Vis UT"] - 100, -100), np.nan)
     return df
 
-# ================= DOWNLOAD (3 setores) =================
+# ================= DOWNLOAD =================
 def baixar(url):
     try:
         d = pd.read_csv(url, encoding="latin-1")
@@ -85,22 +86,22 @@ def baixar(url):
     except Exception:
         return pd.DataFrame()
 
-@st.cache_data(ttl=None, persist="disk", show_spinner=False)      # setor 1
+@st.cache_data(ttl=None, persist="disk", show_spinner=False)
 def antigas(cod):
     dfs = [d for d in (baixar(URL.format(t=t, c=cod)) for t in TEMP_ANTIGAS) if not d.empty]
     return preparar(pd.concat(dfs, ignore_index=True)) if dfs else pd.DataFrame()
 
-@st.cache_data(ttl=6 * 3600, show_spinner=False)                  # setor 2
+@st.cache_data(ttl=6 * 3600, show_spinner=False)
 def atual(cod):
     d = baixar(URL.format(t=TEMP_ATUAL, c=cod))
     return preparar(d.dropna(subset=["FTR"])) if "FTR" in d.columns else pd.DataFrame()
 
-@st.cache_data(ttl=6 * 3600, show_spinner=False)                  # setor 3
+@st.cache_data(ttl=6 * 3600, show_spinner=False)
 def proximos():
     d = baixar(URL_FIX)
     return preparar(d[d["Div"].isin(CODIGOS)]) if "Div" in d.columns else pd.DataFrame()
 
-# ---------- Funções do modelo (iguais às da planilha) ----------
+# ================= MODELO =================
 def janela(x, n, f, p=None):
     out = np.full(len(x), np.nan)
     for i in range(n - 1, len(x)):
@@ -138,28 +139,51 @@ def modelo(g, series, K=3):
         norm[k] = n_
     Z = pd.DataFrame(norm, index=d.index)
     dom = d[series].idxmax(axis=1)
+    seg = dom.shift(-1)
+
     dia = d.copy()
     for s in series:
         dia[s + "acu"] = acus[s]
     dia["Dominante"] = dom
     res = {"N": N, "jogos": len(g), "acu": pd.DataFrame(acus, index=d.index),
-           "ultimo": d.index[-1], "viz": None, "prev": "—", "dia": dia}
+           "ultimo": d.index[-1], "viz": None, "vizJ": None,
+           "prev": "—", "prev_geral": "—", "top": ["—"] * K, "dia": dia}
     if N - 1 <= ini:
         return res
-    hist = Z.iloc[ini:N - 1]
-    dist = (hist - Z.iloc[-1]).abs().sum(axis=1)
-    viz = pd.DataFrame({"Data": hist.index.date, "Dist.": dist.values,
-                        "Rank": dist.rank(method="min").astype(int).values,
-                        "Resultado dia seguinte": dom.shift(-1).iloc[ini:N - 1].values})
-    viz = viz.sort_values("Rank")
-    top = [viz.loc[viz.Rank == k, "Resultado dia seguinte"].iloc[0]
-           if (viz.Rank == k).any() else "—" for k in range(1, K + 1)]
-    res.update(viz=viz, top=top,
-               prev=pd.Series([t for t in top if t != "—"]).mode().iat[0]
-               if any(t != "—" for t in top) else "—")
+
+    def vizinhos(h):
+        dist = (h - Z.iloc[-1]).abs().sum(axis=1)
+        return pd.DataFrame({"Data": h.index, "Dist.": dist.values,
+                             "Rank": dist.rank(method="min").astype(int).values,
+                             "Resultado dia seguinte": seg.loc[h.index].values}
+                            ).sort_values(["Rank", "Data"], ascending=[True, False])
+
+    def previsao(v):
+        top = v["Resultado dia seguinte"].head(K).tolist()
+        top += ["—"] * (K - len(top))
+        val = [t for t in top if t != "—"]
+        return top, (pd.Series(val).mode().iat[0] if val else "—")
+
+    viz = vizinhos(Z.iloc[ini:N - 1])                           # histórico completo
+    vizJ = vizinhos(Z.iloc[max(ini, N - 1 - JANELA):N - 1])     # últimas 101 datas
+    _, prev_geral = previsao(viz)
+    top, prev = previsao(vizJ)
+
+    dia[f"Dist. ({JANELA})"] = vizJ.set_index("Data")["Dist."]
+    dia[f"Rank ({JANELA})"] = vizJ.set_index("Data")["Rank"]
+    res.update(viz=viz, vizJ=vizJ, top=top, prev=prev, prev_geral=prev_geral, dia=dia)
     return res
 
 # ================= INTERFACE =================
+NOME = {"H": "CASA", "A": "VISITANTE", "D": "EMPATE"}
+
+def mostrar_viz(v, K):
+    v = v.head(K).copy()
+    v["Data"] = pd.to_datetime(v["Data"]).dt.strftime("%d/%m/%Y")
+    v["Resultado dia seguinte"] = v["Resultado dia seguinte"].map(NOME)
+    st.dataframe(v[["Rank", "Data", "Dist.", "Resultado dia seguinte"]].round(3),
+                 hide_index=True, use_container_width=True)
+
 st.title("📈 Teoria dos Retornos")
 with st.sidebar:
     K = st.number_input("Vizinhos (K)", 1, 10, 3)
@@ -185,8 +209,7 @@ aba1, aba2, aba3 = st.tabs(["🔎 Liga", "🌍 Todas as ligas", "📅 Próximos 
 
 with aba1:
     mercado = st.radio("Mercado", ["um tempo", "1X2"], horizontal=True)
-    opcoes = sorted(l for l in ligas if f"({mercado})" in l)
-    lg = st.selectbox("Liga", opcoes)
+    lg = st.selectbox("Liga", sorted(l for l in ligas if f"({mercado})" in l))
     series, g, cod = ligas[lg]
     r = modelo(g, series, K)
 
@@ -194,12 +217,11 @@ with aba1:
     c1.metric("Jogos", r["jogos"]); c2.metric("Datas", r["N"])
     c3.metric("Último dia", r["ultimo"].strftime("%d/%m/%Y"))
 
-    if r["viz"] is None:
+    if r["vizJ"] is None:
         st.warning("Histórico insuficiente (precisa de mais de 28 datas).")
     else:
-        nome = {"H": "CASA", "A": "VISITANTE", "D": "EMPATE"}
         p = r["prev"]
-        st.success(f"### Previsão para o próximo dia: **{nome.get(p, p)}**")
+        st.success(f"### Previsão para o próximo dia: **{NOME.get(p, p)}**")
         if mercado == "um tempo" and p in ("H", "A"):
             pode, nao = (("Back Casa vence um tempo", "Lay Casa vence um tempo") if p == "H"
                          else ("Lay Visit. vence um tempo", "Back Visit. vence um tempo"))
@@ -207,15 +229,14 @@ with aba1:
             a.markdown(f"✅ **Pode fazer:** {pode}")
             b.markdown(f"❌ **Não pode fazer:** {nao}")
 
-        st.subheader(f"Os {K} dias mais parecidos com hoje")
-        v = r["viz"].head(K).copy()
-        v["Resultado dia seguinte"] = v["Resultado dia seguinte"].map(nome)
-        v["Data"] = pd.to_datetime(v["Data"]).dt.strftime("%d/%m/%Y")
-        st.dataframe(v[["Rank", "Data", "Dist.", "Resultado dia seguinte"]].round(3),
-                     hide_index=True, use_container_width=True)
+        st.subheader(f"Os {K} dias mais parecidos com hoje (últimas {JANELA} datas)")
+        mostrar_viz(r["vizJ"], K)
 
-    st.subheader("Últimas 100 datas")
-    t = r["dia"].tail(100).iloc[::-1].round(0)
+        with st.expander(f"Referência: histórico completo → {NOME.get(r['prev_geral'], r['prev_geral'])}"):
+            mostrar_viz(r["viz"], K)
+
+    st.subheader(f"Últimas {JANELA + 1} datas (inclui a atual)")
+    t = r["dia"].tail(JANELA + 1).iloc[::-1].round(3)
     t.index = t.index.strftime("%d/%m/%Y"); t.index.name = "Data"
     st.dataframe(t, use_container_width=True, height=450)
     st.line_chart(r["acu"])
@@ -226,8 +247,8 @@ with aba2:
         r = modelo(g, series, K)
         linhas.append({"Liga": nome_lg, "Datas": r["N"],
                        "Último dia": r["ultimo"].strftime("%d/%m/%Y"),
-                       **{f"{i+1}º": t for i, t in enumerate(r.get("top", ["—"] * K))},
-                       "Previsão": r["prev"]})
+                       **{f"{i+1}º": t for i, t in enumerate(r["top"])},
+                       f"Previsão ({JANELA})": r["prev"], "Prev. histórico": r["prev_geral"]})
     st.dataframe(pd.DataFrame(linhas), hide_index=True, use_container_width=True)
 
 with aba3:
