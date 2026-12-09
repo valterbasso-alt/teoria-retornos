@@ -76,6 +76,8 @@ def preparar(df):
         for s, o in (("H", "OH"), ("D", "OD"), ("A", "OA")):
             df[s] = np.where(df["FTR"] == s, 100 * df[o] - 100, -100)
         # Ganha um dos tempos
+        for c in ("HTHG", "HTAG", "FTHG", "FTAG"):
+            df[c] = col(df, c)
         h2, a2 = df.FTHG - df.HTHG, df.FTAG - df.HTAG
         cv = (df.HTHG > df.HTAG) | (h2 > a2); vv = (df.HTAG > df.HTHG) | (a2 > h2)
         ok = df[["HTHG", "HTAG", "FTHG", "FTAG"]].notna().all(axis=1)
@@ -98,7 +100,7 @@ def baixar(url):
         return pd.DataFrame()
 
 @st.cache_data(ttl=None, persist="disk", show_spinner=False)
-def antigas(cod):
+def antigas(cod, versao=2):
     dfs = [d for d in (baixar(URL.format(t=t, c=cod)) for t in TEMP_ANTIGAS) if not d.empty]
     return preparar(pd.concat(dfs, ignore_index=True)) if dfs else pd.DataFrame()
 
@@ -206,12 +208,15 @@ with st.spinner("Carregando ligas (a 1ª vez demora alguns minutos)..."):
         h = pd.concat([antigas(cod), atual(cod)], ignore_index=True)
         if h.empty or "H" not in h.columns:
             continue
-        ut = h[["data", "UH", "UA"]].rename(columns={"UH": "H", "UA": "A"}).dropna()
-        ligas[f"{nome} ({M_UT})"] = (["H", "A"], ut, cod, M_UT)
+        if {"UH", "UA"}.issubset(h.columns):
+            ut = h[["data", "UH", "UA"]].rename(columns={"UH": "H", "UA": "A"}).dropna()
+            if not ut.empty:
+                ligas[f"{nome} ({M_UT})"] = (["H", "A"], ut, cod, M_UT)
         ligas[f"{nome} ({M_JT})"] = (["H", "D", "A"], h[["data", "H", "D", "A"]].dropna(), cod, M_JT)
-        ov = h[["data", "O", "U"]].dropna()
-        if not ov.empty:
-            ligas[f"{nome} ({M_OV})"] = (["O", "U"], ov, cod, M_OV)
+        if {"O", "U"}.issubset(h.columns):
+            ov = h[["data", "O", "U"]].dropna()
+            if not ov.empty:
+                ligas[f"{nome} ({M_OV})"] = (["O", "U"], ov, cod, M_OV)
 
 if not ligas:
     st.error("Não foi possível baixar os dados. Tente novamente mais tarde.")
@@ -222,7 +227,11 @@ aba1, aba2, aba3 = st.tabs(["🔎 Liga", "🌍 Todas as ligas", "📅 Próximos 
 
 with aba1:
     mercado = st.radio("Mercado", MERCADOS, horizontal=True)
-    lg = st.selectbox("Liga", sorted(l for l, v in ligas.items() if v[3] == mercado))
+    opcoes = sorted(l for l, v in ligas.items() if v[3] == mercado)
+    if not opcoes:
+        st.warning("Nenhuma liga disponível para este mercado.")
+        st.stop()
+    lg = st.selectbox("Liga", opcoes)
     series, g, cod, _ = ligas[lg]
     r = modelo(g, series, K)
 
@@ -280,7 +289,7 @@ with aba3:
         t = fx.copy()
         t["Liga"] = t["Div"].map(CODIGOS)
         for m in MERCADOS:
-            t[f"Prev. {m}"] = t["Div"].map(lambda c: prevs[c].get(m, "—"))
+            t[f"Prev. {m}"] = t["Div"].map(lambda c: prevs.get(c, {}).get(m, "—"))
         t = t.rename(columns={"OO": "Odd Over 2,5", "OU": "Odd Under 2,5"})
         st.dataframe(t[["data", "Liga", "HomeTeam", "AwayTeam", "OH", "OD", "OA",
                         "Odd Casa UT", "Odd Vis UT", "Odd Over 2,5", "Odd Under 2,5"]
