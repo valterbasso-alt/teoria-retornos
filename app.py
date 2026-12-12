@@ -604,38 +604,54 @@ def sb_kpis(titulo, itens):   # itens = [(valor, rótulo)]
 
 # ---------- BARRA LATERAL: CONFIGURAÇÃO ----------
 with st.sidebar:
-    escuro = st.toggle("🌙 Tema escuro", value=True)
+    escuro = st.toggle("🌙", value=True, key="tema_escuro", help="Tema escuro")
     sb_titulo("Vizinhos (K)")
-    c_k, c_b = st.columns([3, 1], gap="small", vertical_alignment="bottom")
+    c_k, c_b = st.columns([4, 1], gap="small", vertical_alignment="center")
     with c_k:
         K = st.number_input("Vizinhos (K)", min_value=3, max_value=10, value=3, step=1,
                             label_visibility="collapsed", key="k_viz")
     with c_b:
-        if st.button("🔄", help="Atualizar dados", use_container_width=True, key="btn_atualizar"):
+        if st.button("🔄", help="Atualizar dados", key="btn_atualizar"):
             atual.clear(); proximos.clear(); processar.clear()
             st.rerun()
-    st.caption(f"Temporada 20{TEMP_ATUAL[:2]}/20{TEMP_ATUAL[2:]}")
+    st.markdown(f'<div class="sb-temp">Temporada 20{TEMP_ATUAL[:2]}/20{TEMP_ATUAL[2:]}</div>',
+                unsafe_allow_html=True)
 
 aplicar_tema("escuro" if escuro else "claro")
 
 # ---------- AJUSTE VISUAL DA BARRA LATERAL ----------
 st.markdown("""<style>
 [data-testid="stSidebar"] {min-width:230px !important; max-width:230px !important; width:230px !important;}
-[data-testid="stSidebar"] div[data-testid="stVerticalBlock"] {gap:.45rem;}
-[data-testid="stSidebar"] [data-testid="stCaptionContainer"] p
-  {font-size:.7rem; color:var(--muted); margin:0; text-align:center;}
-[data-testid="stSidebar"] [data-testid="stNumberInput"] button {display:none;}
-[data-testid="stSidebar"] [data-testid="stNumberInput"] input {text-align:center; font-weight:700;}
-[data-testid="stSidebar"] [data-baseweb="input"],
-[data-testid="stSidebar"] [data-baseweb="select"] > div {min-height:38px !important;}
-[data-testid="stSidebar"] .stButton button {height:38px; min-height:38px; padding:0;
-  display:flex; align-items:center; justify-content:center;}
+[data-testid="stSidebarHeader"] {height:2rem !important; min-height:2rem !important; padding:.3rem .5rem !important;}
+[data-testid="stSidebarContent"] {padding-top:0 !important;}
+[data-testid="stSidebarUserContent"] {padding-top:0 !important; margin-top:-1.2rem;}
+[data-testid="stSidebar"] div[data-testid="stVerticalBlock"] {gap:.4rem;}
+
+/* K: caixa compacta com − e + */
+[data-testid="stSidebar"] [data-testid="stNumberInput"] [data-baseweb="input"]
+  {height:32px !important; min-height:32px !important;}
+[data-testid="stSidebar"] [data-testid="stNumberInput"] input
+  {text-align:center; font-weight:700; font-size:.85rem; padding:0 !important;}
+[data-testid="stSidebar"] [data-testid="stNumberInput"] button
+  {width:28px !important; min-width:28px !important; height:32px !important;}
+[data-testid="stSidebar"] .stButton button
+  {height:32px; min-height:32px; width:32px; padding:0; margin:auto;
+   display:flex; align-items:center; justify-content:center;}
+
+/* temporada discreta */
+.sb-temp {text-align:center; font-size:.68rem; color:var(--muted); margin:-2px 0 4px;}
+
+/* títulos com respiro antes dos botões */
+.sb-t {display:flex !important; align-items:center; gap:8px; font-size:.68rem; color:var(--muted);
+  text-transform:uppercase; letter-spacing:.06em; font-weight:700; margin:14px 0 10px !important;}
+.sb-t::before, .sb-t::after {content:""; flex:1; height:1px; background:var(--border);}
+
+/* botões FT / Gols */
+[data-testid="stSidebar"] [data-testid="stButtonGroup"] {margin-top:4px;}
 [data-testid="stSidebar"] [data-testid="stButtonGroup"] > div {justify-content:center;}
 [data-testid="stSidebar"] [data-testid="stButtonGroup"] button
   {min-height:26px; padding:2px 14px; font-size:.75rem;}
-.sb-t {display:flex !important; align-items:center; gap:8px; font-size:.68rem; color:var(--muted);
-  text-transform:uppercase; letter-spacing:.06em; font-weight:700; margin:10px 0 6px !important;}
-.sb-t::before, .sb-t::after {content:""; flex:1; height:1px; background:var(--border);}
+
 .sb-kpi {text-align:center; padding:7px 4px !important;}
 .sb-kpi b {font-size:1.2rem !important;}
 .sb-kpi span {font-size:.62rem !important;}
