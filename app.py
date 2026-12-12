@@ -756,8 +756,8 @@ with sec0:
                 jt = pt(j[cj]).reset_index(drop=True)
                 verde = "background-color:#bbf7d0;color:#14532d;font-weight:600"
                 sty = jt.style.apply(lambda l: [verde if ok[l.name] else ""] * len(l), axis=1)
-                ver(jt, sty, larg={"Resultado FT": "medium", "Resultado 1º/2º": "medium",
-                                   "Gols": "medium", "Histórico": "small", "Métodos": "small"})
+                ver(jt, sty, larg={"Resultado FT": 125, "Resultado 1º/2º": 140,
+                                   "Gols": 115, "Histórico": "small", "Métodos": "small"})
                 botao_excel(jt, "unanimes_jogos")
 
 
