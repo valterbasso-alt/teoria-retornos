@@ -5,12 +5,13 @@ import os
 import numpy as np, pandas as pd, streamlit as st
 from numpy.lib.stride_tricks import sliding_window_view as swv
 
-st.set_page_config(page_title="Teoria dos Retornos", layout="wide")
+st.set_page_config(page_title="Teoria dos Retornos", layout="wide",
+                   initial_sidebar_state="collapsed")
 
 NL, NC, NH, JI, JV, JN = 16, 8, 4, 5, 10, 5
 JANELA = 101       # datas anteriores usadas na busca (101 + atual = 102)
 ULT = 20           # últimas rodadas unânimes usadas na taxa de acerto
-LINHAS = 15        # linhas visíveis por tabela (ajustar após testes)
+LINHAS = 10        # linhas visíveis por tabela (menor = barra de rolagem sempre visível)
 ARQ_HIST = "historico_previsoes.csv"
 
 # ================= CONFIGURAÇÃO =================
@@ -52,14 +53,14 @@ MERCADOS = [M_UT, M_JT, M_OV]
 PT = {"data": "Data", "HomeTeam": "Mandante", "AwayTeam": "Visitante",
       "OH": "Odd Casa", "OD": "Odd Empate", "OA": "Odd Visit.",
       "OO": "Odd Over 2,5", "OU": "Odd Under 2,5",
-      "Odd Casa UT": "Odd Casa (UT)", "Odd Vis UT": "Odd Visit. (UT)",
+      "Odd Casa UT": "Odd Casa (1º/2º)", "Odd Vis UT": "Odd Visit. (1º/2º)",
       "HTHG": "Gols HT Casa", "HTAG": "Gols HT Visit.",
       "FTHG": "Gols FT Casa", "FTAG": "Gols FT Visit.",
       "H": "Lucro Casa", "D": "Lucro Empate", "A": "Lucro Visit.",
-      "UH": "Lucro Casa (UT)", "UA": "Lucro Visit. (UT)",
+      "UH": "Lucro Casa (1º/2º)", "UA": "Lucro Visit. (1º/2º)",
       "O": "Lucro Over", "U": "Lucro Under"}
 ODDS_PT = ["Odd Casa", "Odd Empate", "Odd Visit.", "Odd Over 2,5", "Odd Under 2,5",
-           "Odd Casa (UT)", "Odd Visit. (UT)"]
+           "Odd Casa (1º/2º)", "Odd Visit. (1º/2º)"]
 FIXAS = ["Data", "Liga", "Mandante", "Visitante"]   # colunas congeladas à esquerda
 
 def pt(df):
@@ -77,6 +78,14 @@ def fmt_html(p):
     if p not in NOME:
         return "—"
     return f'<span class="dot" style="background:{COR[p]}"></span>{NOME[p]}'
+
+def curto(m, p):   # texto curto: Casa → 1º/2º | Casa FT | Over 2,5
+    if p not in DOT:
+        return "—"
+    if m == M_OV:
+        return f"{DOT[p]} {'Over' if p == 'O' else 'Under'} 2,5"
+    nome = {"H": "Casa", "A": "Visit.", "D": "Empate"}[p]
+    return f"{DOT[p]} {nome} " + ("→ 1º/2º" if m == M_UT else "FT")
 
 def badge(txt, cor):
     return f'<span class="badge" style="background:{cor}22;color:{cor};border-color:{cor}">{txt}</span>'
@@ -97,10 +106,18 @@ CSS = """
 [data-testid="stIconMaterial"], .material-symbols-rounded, .material-icons
   {font-family:'Material Symbols Rounded' !important;}
 .stApp {background:var(--bg); color:var(--text);}
-[data-testid="stSidebar"] {background:var(--surface); border-right:1px solid var(--border);}
+[data-testid="stSidebar"] {background:var(--surface); border-right:1px solid var(--border);
+  min-width:220px !important; max-width:220px !important; width:220px !important;}
+[data-testid="stSidebar"] .block-container, [data-testid="stSidebarContent"] {padding:1rem .8rem;}
+[data-testid="stSidebar"] p, [data-testid="stSidebar"] label {font-size:.82rem;}
+[data-testid="stSidebar"] div[data-testid="stVerticalBlock"] {gap:.5rem;}
+.sb-box {background:var(--inp); border:1px solid var(--border); border-radius:10px;
+  padding:8px 10px; font-size:.8rem; line-height:1.55; color:var(--text);}
+.sb-box b {color:var(--text);} .sb-t {font-size:.72rem; color:var(--muted); text-transform:uppercase;
+  letter-spacing:.05em; font-weight:700; margin:4px 0 2px;}
 [data-testid="stHeader"] {background:transparent;}
 .stApp h1,.stApp h2,.stApp h3,.stApp h4,.stApp p,.stApp label {color:var(--text);}
-.block-container {padding-top:2rem; max-width:1500px;}
+.block-container {padding-top:2rem; max-width:100%;}
 div[data-testid="stVerticalBlock"] {gap:1.1rem;}
 [data-stale="true"], .stale-element {opacity:1 !important; transition:none !important;}
 [data-baseweb="input"], [data-baseweb="input"] input, [data-baseweb="select"] > div,
@@ -205,14 +222,14 @@ def viz_html(r, K):
                    f'title="{i+1}º – {pd.Timestamp(v["Data"]):%d/%m/%Y} – {NOME.get(p, "—")}"></span>')
     return '<span class="viz">' + "".join(out) + "</span>"
 
-def acao(mercado, p):   # (pode, não pode)
+def acao(mercado, p):   # (pode, não pode) — só o texto mudou, a lógica é a mesma
     if mercado == M_UT and p in ("H", "A"):
-        return (("Back Casa ganha um dos tempos", "Lay Casa ganha um dos tempos") if p == "H"
-                else ("Back Visit. ganha um dos tempos", "Lay Visit. ganha um dos tempos"))
+        return (("Back Casa → 1º/2º", "Lay Casa → 1º/2º") if p == "H"
+                else ("Back Visit. → 1º/2º", "Lay Visit. → 1º/2º"))
     if mercado == M_JT and p in ("H", "D", "A"):
-        return {"H": ("Back Casa", "Lay Casa"),
-                "D": ("Back Empate", "Lay Empate"),
-                "A": ("Back Visitante", "Lay Visitante")}[p]
+        return {"H": ("Back Casa FT", "Lay Casa FT"),
+                "D": ("Back Empate FT", "Lay Empate FT"),
+                "A": ("Back Visit. FT", "Lay Visit. FT")}[p]
     if mercado == M_OV and p in ("O", "U"):
         return (("Back Over 2,5", "Back Under 2,5") if p == "O"
                 else ("Back Under 2,5", "Back Over 2,5"))
@@ -541,13 +558,16 @@ def mostrar_viz(v, K):
     st.dataframe(v[["Rank", "Data", "Dist.", "Dominante do dia"]].round(3),
                  hide_index=True, use_container_width=True)
 
+def sb_box(titulo, html):
+    st.markdown(f'<div class="sb-t">{titulo}</div><div class="sb-box">{html}</div>',
+                unsafe_allow_html=True)
+
 with st.sidebar:
     escuro = st.toggle("Tema escuro", value=True)
-    st.divider()
     K = st.number_input("Vizinhos (K)", 3, 10, 3)
-    if st.button("Atualizar temporada atual e próximos jogos", use_container_width=True):
+    if st.button("Atualizar dados", use_container_width=True):
         atual.clear(); proximos.clear(); processar.clear()
-    st.caption(f"Temporada atual: 20{TEMP_ATUAL[:2]}/20{TEMP_ATUAL[2:]}")
+    st.caption(f"Temporada: 20{TEMP_ATUAL[:2]}/20{TEMP_ATUAL[2:]}")
 
 aplicar_tema("escuro" if escuro else "claro")
 HOJE = pd.Timestamp.now(tz="America/Sao_Paulo").normalize().tz_localize(None)
@@ -570,7 +590,7 @@ K = {K} vizinhos · janela de {JANELA} datas</div></div>''', unsafe_allow_html=T
 # ---------- AVISOS DE FALHA ----------
 if FALHAS:
     st.error("Não carregaram (falha no download): **" + ", ".join(FALHAS) + "**. "
-             "Clique em *Atualizar* na barra lateral para tentar de novo.")
+             "Clique em *Atualizar dados* na barra lateral para tentar de novo.")
 if SEM_ATUAL:
     with st.expander(f"Aviso: {len(SEM_ATUAL)} liga(s) sem dados da temporada atual"):
         st.write(", ".join(SEM_ATUAL))
@@ -611,6 +631,46 @@ UNAN = [(ch, ligas[ch][2], ligas[ch][3], r) for ch, r in RES.items() if unanime(
 UNAN.sort(key=lambda x: (x[3]["prev"] != x[3]["prev_geral"],
                          list(CODIGOS).index(x[1]), MERCADOS.index(x[2])))
 
+# ---------- BARRA LATERAL: FILTROS, RESUMO, DESEMPENHO, LEGENDA ----------
+with st.sidebar:
+    st.divider()
+    st.markdown('<div class="sb-t">Filtros</div>', unsafe_allow_html=True)
+    f_merc = st.multiselect("Métodos", MERCADOS, default=MERCADOS)
+    ordem_lg = list(CODIGOS.values())
+    lig_un = sorted({CODIGOS[c] for _, c, _, _ in UNAN}, key=ordem_lg.index)
+    f_liga = st.multiselect("Ligas", lig_un, placeholder="Todas")
+
+UNAN = [u for u in UNAN if u[2] in f_merc and (not f_liga or CODIGOS[u[1]] in f_liga)]
+
+def jogos_rodada(cods):
+    if fx.empty:
+        return fx
+    j = fx[fx["Div"].isin(cods)].copy()
+    return j[j["data"].dt.normalize() == pd.to_datetime(j["Div"].map(PROX))]
+
+with st.sidebar:
+    fortes_sb = sum(r["prev"] == r["prev_geral"] for *_, r in UNAN)
+    n_jog = len(jogos_rodada({c for _, c, _, _ in UNAN}))
+    por_m = "".join(f"{m}: <b>{sum(u[2] == m for u in UNAN)}</b><br>" for m in MERCADOS if m in f_merc)
+    sb_box("Resumo do dia",
+           f"Sinais unânimes: <b>{len(UNAN)}</b><br>Batem histórico: <b>{fortes_sb}</b><br>"
+           f"Jogos na rodada: <b>{n_jog}</b><br>{por_m}")
+
+    des = ""
+    for m in MERCADOS:
+        a = d_ = 0
+        for ch, (_, _, _, mm) in ligas.items():
+            b = RES[ch].get("bt")
+            if mm == m and b:
+                a += b["ult"]["acertos"]; d_ += b["ult"]["dias"]
+        des += f"{m}: <b>{f'{100 * a / d_:.0f}% ({a}/{d_})' if d_ else '—'}</b><br>"
+    sb_box(f"Desempenho (últ. {ULT} unân.)", des)
+
+    sb_box("Legenda",
+           "🟢 Casa · 🔵 Visit. · 🟡 Empate<br>🟠 Over 2,5 · 🟣 Under 2,5<br>"
+           "<b>→ 1º/2º</b> ganha um dos tempos<br><b>FT</b> jogo todo<br>"
+           "✅ bate com histórico · ❌ não bate")
+
 # ---------- SEÇÕES RECOLHÍVEIS (uma embaixo da outra) ----------
 sec0 = st.expander(f"Unânimes ({len(UNAN)})", expanded=True)
 sec1 = st.expander("Liga", expanded=False)
@@ -633,7 +693,7 @@ with sec0:
             pode, nao = acao(m, r["prev"])
             bate = r["prev"] == r["prev_geral"]
             linhas.append(("hl" if bate else i % 2,
-                           [celula_liga(cod), m, f"<b>{fmt_html(r['prev'])}</b>", viz_html(r, K),
+                           [celula_liga(cod), m, f"<b>{curto(m, r['prev'])}</b>", viz_html(r, K),
                             badge("HISTÓRICO ✓", "#16a34a") if bate else badge("NÃO BATE", "#dc2626"),
                             confianca(r), f_acerto(r), f_roi(r, "ult"), f_roi(r),
                             pode or "—", nao or "—", rot_alvo(cod, r)]))
@@ -646,29 +706,47 @@ with sec0:
         if fx.empty:
             st.info("Jogos ainda não publicados.")
         else:
-            j = fx[fx["Div"].isin(cods)].copy()
-            j = j[j["data"].dt.normalize() == pd.to_datetime(j["Div"].map(PROX))]
+            j = jogos_rodada(cods)
             if j.empty:
                 st.info("Os jogos dessas ligas ainda não foram publicados.")
             else:
-                desc, hist_ok = {}, set()
+                res_s, gol_s, det, bat = {}, {}, {}, {}
                 for _, cod, m, r in UNAN:
                     pode, _ = acao(m, r["prev"])
                     bate = r["prev"] == r["prev_geral"]
-                    desc.setdefault(cod, []).append(f"{m}{' ✓' if bate else ''}: {fmt(r['prev'])}"
-                                                    + (f" → {pode}" if pode else ""))
-                    if bate:
-                        hist_ok.add(cod)
+                    marca = " ✅" if bate else " ❌"
+                    (gol_s if m == M_OV else res_s).setdefault(cod, []).append(
+                        curto(m, r["prev"]) + marca)
+                    det.setdefault(cod, []).append(f"{m}{' ✓' if bate else ''}: {pode or fmt(r['prev'])}")
+                    bat.setdefault(cod, []).append(bate)
+
+                def f_hist(c):
+                    v = bat[c]; s = sum(v)
+                    return "✅" if s == len(v) else ("❌" if s == 0 else f"✅ {s}/{len(v)}")
+
                 j["Liga"] = j["Div"].map(CODIGOS)
-                j["Unânime"] = j["Div"].map(lambda c: " | ".join(desc[c]))
-                j["_ok"] = j["Div"].isin(hist_ok)
-                st.caption("✓ = mercado que bate com o histórico completo (linha em verde).")
-                if st.checkbox("Mostrar só os que batem com o histórico"):
+                j["Resultado"] = j["Div"].map(lambda c: " · ".join(res_s.get(c, [])) or "—")
+                j["Gols"] = j["Div"].map(lambda c: " · ".join(gol_s.get(c, [])) or "—")
+                j["Histórico"] = j["Div"].map(f_hist)
+                j["Métodos"] = j["Div"].map(lambda c: len(bat[c]))
+                j["Detalhe"] = j["Div"].map(lambda c: " | ".join(det[c]))
+                j["_ok"] = j["Div"].map(lambda c: any(bat[c]))
+
+                c1, c2 = st.columns([3, 2])
+                with c1:
+                    GRUPOS = {"Odds 1X2": ["OH", "OD", "OA"], "Odds 1º/2º": ["Odd Casa UT", "Odd Vis UT"],
+                              "Odds Gols": ["OO", "OU"], "Detalhe": ["Detalhe"]}
+                    sel = st.pills("Colunas extras", list(GRUPOS), selection_mode="multi",
+                                   default=["Odds 1X2"], key="cols_unan") or []
+                with c2:
+                    so_ok = st.checkbox("Mostrar só os que batem com o histórico")
+                st.caption("✅ bate com o histórico completo · ❌ não bate · linha verde = ao menos um método bate.")
+                if so_ok:
                     j = j[j["_ok"]]
                 j = j.sort_values(["Liga", "_ok", "data"], ascending=[True, False, True])
                 j["data"] = j["data"].dt.strftime("%d/%m/%Y")
-                cj = ["data", "Liga", "HomeTeam", "AwayTeam", "Unânime", "OH", "OD", "OA",
-                      "Odd Casa UT", "Odd Vis UT", "OO", "OU"]
+                cj = (["data", "Liga", "HomeTeam", "AwayTeam", "Resultado", "Gols", "Histórico", "Métodos"]
+                      + sum((GRUPOS[g] for g in GRUPOS if g in sel), []))
                 ok = j["_ok"].tolist()
                 jt = pt(j[cj]).reset_index(drop=True)
                 verde = "background-color:#bbf7d0;color:#14532d;font-weight:600"
@@ -717,19 +795,19 @@ def aba_liga():
         st.warning("Histórico insuficiente (precisa de mais de 29 datas).")
     else:
         p = r["prev"]
-        itens = [card(f"Previsão para {rot}", fmt_html(p), "prev", f"--c:{COR.get(p, '#64748b')}"),
+        itens = [card(f"Previsão para {rot}", curto(mercado, p), "prev", f"--c:{COR.get(p, '#64748b')}"),
                  card("Confiança", confianca(r))]
         pode, nao = acao(mercado, p)
         if pode:
             itens += [card("Pode fazer", pode, "ok"), card("Não pode fazer", nao, "no")]
         cards(*itens)
         if unanime(r):
-            st.success(f"Unanimidade: os 3 vizinhos mais próximos apontam {fmt(p)}")
+            st.success(f"Unanimidade: os 3 vizinhos mais próximos apontam {curto(mercado, p)}")
 
         st.subheader(f"Os {K} dias mais parecidos com {rot} ({JANELA} datas anteriores)")
         mostrar_viz(r["vizJ"], K)
         # expander dentro de expander não é permitido -> toggle
-        if st.toggle(f"Previsão usando todo o histórico: {fmt(r['prev_geral'])}"):
+        if st.toggle(f"Previsão usando todo o histórico: {curto(mercado, r['prev_geral'])}"):
             mostrar_viz(r["viz"], K)
 
     st.subheader(f"Últimas {JANELA + 1} datas (inclui a analisada)")
@@ -779,8 +857,8 @@ with sec2:
         for m, chave in chaves:
             r = RES[chave]
             pode, _ = acao(m, r["prev"])
-            linhas.append((faixa, [celula_liga(cod), m, f"<b>{fmt_html(r['prev'])}</b>",
-                                   fmt_html(r["prev_geral"]), viz_html(r, K), confianca(r),
+            linhas.append((faixa, [celula_liga(cod), m, f"<b>{curto(m, r['prev'])}</b>",
+                                   curto(m, r["prev_geral"]), viz_html(r, K), confianca(r),
                                    pode or "—", f_roi(r, "todos"), f"{r['ultimo']:%d/%m}",
                                    rot_alvo(cod, r)]))
         faixa = 1 - faixa
@@ -798,15 +876,16 @@ with sec3:
         t = fx.copy()
         t["Liga"] = t["Div"].map(CODIGOS)
         t = t[t["data"].dt.normalize() == pd.to_datetime(t["Div"].map(PROX))]
+        rot_m = {M_UT: "Prev. 1º/2º", M_JT: "Prev. FT", M_OV: "Prev. Gols"}
         for m in MERCADOS:
-            t[f"Prev. {m}"] = t["Div"].map(lambda c: fmt(prevs.get(c, {}).get(m, "—")))
+            t[rot_m[m]] = t["Div"].map(lambda c, m=m: curto(m, prevs.get(c, {}).get(m, "—")))
         if t.empty:
             st.info("Nenhum jogo sem resultado publicado no momento.")
         else:
             t = t.sort_values("data")
             t["data"] = t["data"].dt.strftime("%d/%m/%Y")
-            ct = (["data", "Liga", "HomeTeam", "AwayTeam", "OH", "OD", "OA",
-                   "Odd Casa UT", "Odd Vis UT", "OO", "OU"] + [f"Prev. {m}" for m in MERCADOS])
+            ct = (["data", "Liga", "HomeTeam", "AwayTeam"] + list(rot_m.values())
+                  + ["OH", "OD", "OA", "Odd Casa UT", "Odd Vis UT", "OO", "OU"])
             tt = pt(t[ct]).reset_index(drop=True)
             ver(tt)
             botao_excel(tt, "proximos_jogos")
@@ -856,7 +935,7 @@ with sec5:
               card("Aguardando resultado", (h["Resultado"] == "Aguardando").sum()))
         v = h.copy()
         for c in ("Previsão", "Prev. histórico", "Real"):
-            v[c] = v[c].map(fmt)
+            v[c] = [curto(m, p) for m, p in zip(v["Mercado"], v[c])]
         v["Base até"] = pd.to_datetime(v["Base até"]).dt.strftime("%d/%m/%Y")
         v = v[["Salvo em", "Liga", "Mercado", "K", "Base até", "Data do jogo", "Previsão",
                "Prev. histórico", "Unânime", "Real", "Resultado"]].iloc[::-1]
