@@ -1079,7 +1079,7 @@ with sec5:
                "Prev. histórico", "Unânime", "Real", "Resultado"]].iloc[::-1]
         cr = {"ACERTOU": "background-color:#bbf7d0;color:#14532d;font-weight:600",
               "ERROU": "background-color:#fecaca;color:#7f1d1d;font-weight:600"}
-        ver(v, v.style.map(lambda x: cr.get(x, "")), subset=["Resultado"]),
+                ver(v, v.style.map(lambda x: cr.get(x, ""), subset=["Resultado"]),
             fixas=["Salvo em", "Liga", "Mercado"])
         botao_excel(v, "historico_previsoes")
 
