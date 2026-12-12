@@ -1,5 +1,6 @@
 import io
 import math
+import os
 
 import numpy as np, pandas as pd, streamlit as st
 from numpy.lib.stride_tricks import sliding_window_view as swv
@@ -7,7 +8,9 @@ from numpy.lib.stride_tricks import sliding_window_view as swv
 st.set_page_config(page_title="Teoria dos Retornos", layout="wide")
 
 NL, NC, NH, JI, JV, JN = 16, 8, 4, 5, 10, 5
-JANELA = 101   # datas anteriores usadas na busca (101 + atual = 102)
+JANELA = 101       # datas anteriores usadas na busca (101 + atual = 102)
+ULT = 20           # últimas rodadas unânimes usadas na taxa de acerto
+ARQ_HIST = "historico_previsoes.csv"
 
 # ================= CONFIGURAÇÃO =================
 def temporada(d):   # temporada vira em agosto
@@ -43,6 +46,20 @@ MARGEM, FATOR_1T = 0.06, 0.45
 
 M_UT, M_JT, M_OV = "Ganha um dos tempos", "Jogo todo", "Over 2,5"
 MERCADOS = [M_UT, M_JT, M_OV]
+
+# ================= COLUNAS EM PORTUGUÊS =================
+PT = {"data": "Data", "HomeTeam": "Mandante", "AwayTeam": "Visitante",
+      "OH": "Odd Casa", "OD": "Odd Empate", "OA": "Odd Visit.",
+      "OO": "Odd Over 2,5", "OU": "Odd Under 2,5",
+      "Odd Casa UT": "Odd Casa (UT)", "Odd Vis UT": "Odd Visit. (UT)",
+      "HTHG": "Gols HT Casa", "HTAG": "Gols HT Visit.",
+      "FTHG": "Gols FT Casa", "FTAG": "Gols FT Visit.",
+      "H": "Lucro Casa", "D": "Lucro Empate", "A": "Lucro Visit.",
+      "UH": "Lucro Casa (UT)", "UA": "Lucro Visit. (UT)",
+      "O": "Lucro Over", "U": "Lucro Under"}
+
+def pt(df):
+    return df.rename(columns=PT)
 
 # ================= VISUAL =================
 NOME = {"H": "CASA", "A": "VISITANTE", "D": "EMPATE", "O": "OVER", "U": "UNDER"}
@@ -165,6 +182,10 @@ def acao(mercado, p):   # (pode, não pode)
     if mercado == M_UT and p in ("H", "A"):
         return (("Back Casa ganha um dos tempos", "Lay Casa ganha um dos tempos") if p == "H"
                 else ("Back Visit. ganha um dos tempos", "Lay Visit. ganha um dos tempos"))
+    if mercado == M_JT and p in ("H", "D", "A"):
+        return {"H": ("Back Casa", "Lay Casa"),
+                "D": ("Back Empate", "Lay Empate"),
+                "A": ("Back Visitante", "Lay Visitante")}[p]
     if mercado == M_OV and p in ("O", "U"):
         return (("Back Over 2,5", "Back Under 2,5") if p == "O"
                 else ("Back Under 2,5", "Back Over 2,5"))
@@ -245,9 +266,18 @@ def baixar(url):
         return pd.DataFrame()
 
 @st.cache_data(ttl=None, persist="disk", show_spinner=False)
-def antigas(cod, temps, versao=4):
+def antigas(cod, temps, versao=5):
     dfs = [d for d in (baixar(URL.format(t=t, c=cod)) for t in temps) if not d.empty]
-    return preparar(pd.concat(dfs, ignore_index=True)) if dfs else pd.DataFrame()
+    if len(dfs) < len(temps):   # falha não fica gravada no cache
+        raise RuntimeError("download incompleto")
+    return preparar(pd.concat(dfs, ignore_index=True))
+
+def antigas_seguro(cod, temps):
+    try:
+        return antigas(cod, temps)
+    except Exception:
+        dfs = [d for d in (baixar(URL.format(t=t, c=cod)) for t in temps) if not d.empty]
+        return preparar(pd.concat(dfs, ignore_index=True)) if dfs else pd.DataFrame()
 
 @st.cache_data(ttl=6 * 3600, show_spinner=False)
 def atual(cod, temp):
@@ -259,7 +289,7 @@ def proximos():
     d = baixar(URL_FIX)
     return preparar(d[d["Div"].isin(CODIGOS)]) if "Div" in d.columns else pd.DataFrame()
 
-# ================= MODELO (vetorizado = mais rápido) =================
+# ================= MODELO (vetorizado) =================
 def _jan(x, n):
     return swv(x, n) if len(x) >= n else None
 
@@ -384,10 +414,12 @@ def modelo(g, series, K=3, prox=None):
         b = np.array(reg, dtype=float)
         def resumo(m):
             if not m.any():
-                return dict(dias=0, acerto=np.nan, lucro=0.0, roi=np.nan)
-            return dict(dias=int(m.sum()), acerto=100 * b[m, 0].mean(),
+                return dict(dias=0, acertos=0, acerto=np.nan, lucro=0.0, roi=np.nan)
+            return dict(dias=int(m.sum()), acertos=int(b[m, 0].sum()), acerto=100 * b[m, 0].mean(),
                         lucro=b[m, 1].sum(), roi=100 * b[m, 1].sum() / (100 * b[m, 2].sum()))
-        res["bt"] = {"todos": resumo(np.ones(len(b), bool)), "unan": resumo(b[:, 3] == 1)}
+        mu = b[:, 3] == 1
+        ult = np.zeros(len(b), bool); ult[np.where(mu)[0][-ULT:]] = True
+        res["bt"] = {"todos": resumo(np.ones(len(b), bool)), "unan": resumo(mu), "ult": resumo(ult)}
 
     res.update(viz=viz, vizJ=vizJ, top=top, prev=prev, prev_geral=prev_geral, dia=dia)
     return res
@@ -399,13 +431,26 @@ def unanime(r):   # os 3 vizinhos mais próximos iguais
     return len(t) == 3 and len(set(t)) == 1
 
 # ================= PROCESSAMENTO (em cache) =================
+def fx_liga(fx, cod, ultimo, hoje):
+    if fx.empty:
+        return fx
+    p = fx[fx["Div"] == cod]
+    ult = ultimo.get(cod)
+    lim = max(hoje, ult + pd.Timedelta(days=1)) if ult is not None else hoje
+    return p[p["data"].dt.normalize() >= lim]
+
 @st.cache_data(ttl=6 * 3600, show_spinner=False)
 def processar(K, temps, temp_atual, hoje):
     fx = proximos()
     ligas, RES, PROX, ultimo = {}, {}, {}, {}
+    falhas, sem_atual = [], []
     for cod, nome in CODIGOS.items():
-        h = pd.concat([antigas(cod, temps), atual(cod, temp_atual)], ignore_index=True)
+        ha, hc = antigas_seguro(cod, temps), atual(cod, temp_atual)
+        if hc.empty:
+            sem_atual.append(nome)
+        h = pd.concat([ha, hc], ignore_index=True)
         if h.empty or "H" not in h.columns:
+            falhas.append(nome)
             continue
         ultimo[cod] = h["data"].max().normalize()
         if {"UH", "UA"}.issubset(h.columns):
@@ -422,15 +467,44 @@ def processar(K, temps, temp_atual, hoje):
         PROX[cod] = p["data"].min().normalize() if not p.empty else None
     for chave, (series, g, cod, _) in ligas.items():
         RES[chave] = modelo(g, series, K, PROX[cod])
-    return fx, ligas, RES, PROX, ultimo
+    return fx, ligas, RES, PROX, ultimo, falhas, sem_atual
 
-def fx_liga(fx, cod, ultimo, hoje):
-    if fx.empty:
-        return fx
-    p = fx[fx["Div"] == cod]
-    ult = ultimo.get(cod)
-    lim = max(hoje, ult + pd.Timedelta(days=1)) if ult is not None else hoje
-    return p[p["data"].dt.normalize() >= lim]
+# ================= HISTÓRICO DE PREVISÕES =================
+def salvar_hist(ligas, RES, K):
+    agora = pd.Timestamp.now(tz="America/Sao_Paulo").strftime("%d/%m/%Y %H:%M")
+    novos = pd.DataFrame([{
+        "Cod": ligas[ch][2], "Liga": CODIGOS[ligas[ch][2]], "Mercado": ligas[ch][3], "K": K,
+        "Base até": r["ultimo"].strftime("%Y-%m-%d"), "Previsão": r["prev"],
+        "Prev. histórico": r["prev_geral"], "Unânime": unanime(r), "Salvo em": agora}
+        for ch, r in RES.items() if r["vizJ"] is not None])
+    if novos.empty:
+        return
+    try:
+        velho = pd.read_csv(ARQ_HIST) if os.path.exists(ARQ_HIST) else pd.DataFrame()
+        tudo = pd.concat([velho, novos], ignore_index=True)
+        tudo = tudo.drop_duplicates(["Cod", "Mercado", "K", "Base até"], keep="first")
+        tudo.to_csv(ARQ_HIST, index=False)
+    except Exception:
+        pass
+
+def conferir_hist(RES):
+    if not os.path.exists(ARQ_HIST):
+        return pd.DataFrame()
+    h = pd.read_csv(ARQ_HIST)
+    reais, datas = [], []
+    for _, l in h.iterrows():
+        r = RES.get(f"{l['Liga']} ({l['Mercado']})")
+        real, dt = "—", ""
+        if r is not None:
+            dom = r["dia"]["Dominante"].dropna()
+            dep = dom[dom.index > pd.Timestamp(l["Base até"])]
+            if not dep.empty:
+                real, dt = dep.iloc[0], f"{dep.index[0]:%d/%m/%Y}"
+        reais.append(real); datas.append(dt)
+    h["Data do jogo"], h["Real"] = datas, reais
+    h["Resultado"] = np.where(h["Real"] == "—", "Aguardando",
+                              np.where(h["Real"] == h["Previsão"], "ACERTOU", "ERROU"))
+    return h
 
 # ================= INTERFACE =================
 def mostrar_viz(v, K):
@@ -452,16 +526,30 @@ aplicar_tema("escuro" if escuro else "claro")
 HOJE = pd.Timestamp.now(tz="America/Sao_Paulo").normalize().tz_localize(None)
 
 with st.spinner("Carregando ligas (a 1ª vez demora alguns minutos)..."):
-    fx, ligas, RES, PROX, ultimo_res = processar(int(K), TEMP_ANTIGAS, TEMP_ATUAL, HOJE)
+    fx, ligas, RES, PROX, ultimo_res, FALHAS, SEM_ATUAL = processar(
+        int(K), TEMP_ANTIGAS, TEMP_ATUAL, HOJE)
 
 if not ligas:
     st.error("Não foi possível baixar os dados. Tente novamente mais tarde.")
     st.stop()
 
+salvar_hist(ligas, RES, int(K))
+
 st.markdown(f'''<div class="hdr"><div><h1>Teoria dos Retornos</h1>
 <div class="sub">Análise por vizinhos mais próximos · {len(CODIGOS)} ligas · {len(MERCADOS)} mercados</div></div>
 <div class="info">Atualizado em {pd.Timestamp.now(tz="America/Sao_Paulo"):%d/%m/%Y %H:%M}<br>
 K = {K} vizinhos · janela de {JANELA} datas</div></div>''', unsafe_allow_html=True)
+
+# ---------- AVISOS DE FALHA ----------
+if FALHAS:
+    st.error("Não carregaram (falha no download): **" + ", ".join(FALHAS) + "**. "
+             "Clique em *Atualizar* na barra lateral para tentar de novo.")
+if SEM_ATUAL:
+    with st.expander(f"Aviso: {len(SEM_ATUAL)} liga(s) sem dados da temporada atual"):
+        st.write(", ".join(SEM_ATUAL))
+        st.caption("Pode ser falha no download ou a temporada ainda não começou nessa liga.")
+if fx.empty:
+    st.warning("Não foi possível baixar os próximos jogos (fixtures).")
 
 def rot_alvo(cod, r):
     pd_ = PROX.get(cod)
@@ -478,6 +566,13 @@ def f_roi(r, k="unan"):
     v = b[k]["roi"]
     return f'<b style="color:{"#16a34a" if v >= 0 else "#dc2626"}">{v:+.1f}%</b>'
 
+def f_acerto(r, k="ult"):
+    b = r.get("bt")
+    if not b or not b[k]["dias"]:
+        return "—"
+    x = b[k]
+    return f'{x["acertos"]}/{x["dias"]} ({x["acerto"]:.0f}%)'
+
 def confianca(r):
     if unanime(r) and r["prev"] == r["prev_geral"]:
         return badge("ALTA", "#16a34a")
@@ -489,8 +584,8 @@ UNAN = [(ch, ligas[ch][2], ligas[ch][3], r) for ch, r in RES.items() if unanime(
 UNAN.sort(key=lambda x: (x[3]["prev"] != x[3]["prev_geral"],
                          list(CODIGOS).index(x[1]), MERCADOS.index(x[2])))
 
-aba0, aba1, aba2, aba3, aba4 = st.tabs([f"Unânimes ({len(UNAN)})", "Liga", "Todas as ligas",
-                                        "Próximos jogos", "Backtest"])
+aba0, aba1, aba2, aba3, aba4, aba5 = st.tabs([f"Unânimes ({len(UNAN)})", "Liga", "Todas as ligas",
+                                              "Próximos jogos", "Backtest", "Histórico de previsões"])
 
 # ---------- UNÂNIMES ----------
 with aba0:
@@ -499,7 +594,8 @@ with aba0:
     else:
         fortes = sum(r["prev"] == r["prev_geral"] for *_, r in UNAN)
         st.caption(f"Ligas e mercados em que os **3 vizinhos mais próximos** apontam o mesmo resultado. "
-                   f"Batem com o histórico completo: **{fortes} de {len(UNAN)}**.")
+                   f"Batem com o histórico completo: **{fortes} de {len(UNAN)}**. "
+                   f"Acerto = últimas {ULT} rodadas unânimes da liga/mercado.")
         linhas = []
         for i, (ch, cod, m, r) in enumerate(UNAN):
             pode, nao = acao(m, r["prev"])
@@ -507,9 +603,11 @@ with aba0:
             linhas.append(("hl" if bate else i % 2,
                            [celula_liga(cod), m, f"<b>{fmt_html(r['prev'])}</b>", viz_html(r, K),
                             badge("HISTÓRICO ✓", "#16a34a") if bate else badge("NÃO BATE", "#dc2626"),
-                            confianca(r), f_roi(r), pode or "—", nao or "—", rot_alvo(cod, r)]))
+                            confianca(r), f_acerto(r), f_roi(r, "ult"), f_roi(r),
+                            pode or "—", nao or "—", rot_alvo(cod, r)]))
         tabela(["Liga", "Mercado", "Unanimidade", "Vizinhos", "Histórico", "Confiança",
-                "ROI backtest", "Pode fazer", "Não pode fazer", "Analisada"], linhas)
+                f"Acerto (últ. {ULT})", f"ROI (últ. {ULT})", "ROI total unân.",
+                "Pode fazer", "Não pode fazer", "Analisada"], linhas)
 
         st.subheader("Jogos da rodada (ligas unânimes)")
         cods = {cod for _, cod, _, _ in UNAN}
@@ -523,7 +621,8 @@ with aba0:
             else:
                 desc, hist_ok = {}, {}
                 for _, cod, m, r in UNAN:
-                    desc.setdefault(cod, []).append(f"{m}: {fmt(r['prev'])}")
+                    pode, _ = acao(m, r["prev"])
+                    desc.setdefault(cod, []).append(f"{m}: {fmt(r['prev'])}" + (f" → {pode}" if pode else ""))
                     if r["prev"] == r["prev_geral"]:
                         hist_ok.setdefault(cod, []).append(m)
                 j["Liga"] = j["Div"].map(CODIGOS)
@@ -535,13 +634,13 @@ with aba0:
                 j["_ok"] = j["Histórico"] != ""
                 j = j.sort_values(["Liga", "_ok", "data"], ascending=[True, False, True])
                 j["data"] = j["data"].dt.strftime("%d/%m/%Y")
-                j = j.rename(columns={"OO": "Odd Over 2,5", "OU": "Odd Under 2,5"})
                 cj = ["Histórico", "data", "Liga", "HomeTeam", "AwayTeam", "Unânime", "OH", "OD", "OA",
-                      "Odd Casa UT", "Odd Vis UT", "Odd Over 2,5", "Odd Under 2,5"]
+                      "Odd Casa UT", "Odd Vis UT", "OO", "OU"]
+                jt = pt(j[cj])
                 verde = "background-color:#bbf7d0;color:#14532d;font-weight:600"
-                sty = j[cj].style.apply(lambda l: [verde if l["Histórico"] else ""] * len(l), axis=1)
+                sty = jt.style.apply(lambda l: [verde if l["Histórico"] else ""] * len(l), axis=1)
                 st.dataframe(sty, hide_index=True, use_container_width=True)
-                botao_excel(j[cj], "unanimes_jogos")
+                botao_excel(jt, "unanimes_jogos")
 
 # ---------- LIGA ----------
 def aba_liga():
@@ -565,13 +664,15 @@ def aba_liga():
 
     cards(card("Jogos", r["jogos"]), card("Datas", r["N"]),
           card("Último resultado", f"{r['ultimo']:%d/%m/%Y}"),
-          card("Data analisada", f"{r['alvo']:%d/%m/%Y}" if publicado else "Próxima rodada"),
-          card("ROI backtest (todos)", f_roi(r, "todos")), card("ROI backtest (unânimes)", f_roi(r)))
+          card("Data analisada", f"{r['alvo']:%d/%m/%Y}" if publicado else "Próxima rodada"))
+    cards(card(f"Acerto unânimes (últ. {ULT})", f_acerto(r)),
+          card(f"ROI unânimes (últ. {ULT})", f_roi(r, "ult")),
+          card("ROI unânimes (total)", f_roi(r)), card("ROI todos os dias", f_roi(r, "todos")))
 
     if publicado:
         st.info(f"Próxima rodada: **{r['alvo']:%d/%m/%Y}** (ainda sem resultado)")
-        st.dataframe(jp[["HomeTeam", "AwayTeam", "OH", "OD", "OA",
-                         "Odd Casa UT", "Odd Vis UT", "OO", "OU"]],
+        st.dataframe(pt(jp[["HomeTeam", "AwayTeam", "OH", "OD", "OA",
+                            "Odd Casa UT", "Odd Vis UT", "OO", "OU"]]),
                      hide_index=True, use_container_width=True)
     else:
         st.warning(f"Análise da **próxima rodada**, feita com os dados até "
@@ -605,7 +706,7 @@ def aba_liga():
     st.line_chart(r["acu"])
 
     st.subheader("Jogos de cada data")
-    hist = pd.concat([antigas(cod, TEMP_ANTIGAS), atual(cod, TEMP_ATUAL), fl], ignore_index=True)
+    hist = pd.concat([antigas_seguro(cod, TEMP_ANTIGAS), atual(cod, TEMP_ATUAL), fl], ignore_index=True)
     hist["dia"] = hist["data"].dt.normalize()
     datas = list(r["dia"].tail(JANELA + 1).index[::-1])
     top_d = set(pd.to_datetime(r["vizJ"]["Data"].head(K))) if r["vizJ"] is not None else set()
@@ -628,7 +729,7 @@ def aba_liga():
     j = j[[c for c in cols if c in j.columns]].sort_values("data", ascending=False)
     j["data"] = j["data"].dt.strftime("%d/%m/%Y")
     st.caption(f"{len(j)} jogos")
-    st.dataframe(j, hide_index=True, use_container_width=True)
+    st.dataframe(pt(j), hide_index=True, use_container_width=True)
 
 with aba1:
     aba_liga()
@@ -643,12 +744,14 @@ with aba2:
             continue
         for m, chave in chaves:
             r = RES[chave]
+            pode, _ = acao(m, r["prev"])
             linhas.append((faixa, [celula_liga(cod), m, f"<b>{fmt_html(r['prev'])}</b>",
                                    fmt_html(r["prev_geral"]), viz_html(r, K), confianca(r),
-                                   f_roi(r, "todos"), f"{r['ultimo']:%d/%m}", rot_alvo(cod, r)]))
+                                   pode or "—", f_roi(r, "todos"), f"{r['ultimo']:%d/%m}",
+                                   rot_alvo(cod, r)]))
         faixa = 1 - faixa
     tabela(["Liga", "Mercado", f"Previsão ({JANELA})", "Prev. histórico", f"Vizinhos ({K})",
-            "Confiança", "ROI backtest", "Último", "Analisada"], linhas)
+            "Confiança", "Pode fazer", "ROI backtest", "Último", "Analisada"], linhas)
 
 # ---------- PRÓXIMOS JOGOS ----------
 with aba3:
@@ -663,17 +766,16 @@ with aba3:
         t = t[t["data"].dt.normalize() == pd.to_datetime(t["Div"].map(PROX))]
         for m in MERCADOS:
             t[f"Prev. {m}"] = t["Div"].map(lambda c: fmt(prevs.get(c, {}).get(m, "—")))
-        t = t.rename(columns={"OO": "Odd Over 2,5", "OU": "Odd Under 2,5"})
         if t.empty:
             st.info("Nenhum jogo sem resultado publicado no momento.")
         else:
             t = t.sort_values("data")
             t["data"] = t["data"].dt.strftime("%d/%m/%Y")
             ct = (["data", "Liga", "HomeTeam", "AwayTeam", "OH", "OD", "OA",
-                   "Odd Casa UT", "Odd Vis UT", "Odd Over 2,5", "Odd Under 2,5"]
-                  + [f"Prev. {m}" for m in MERCADOS])
-            st.dataframe(t[ct], hide_index=True, use_container_width=True)
-            botao_excel(t[ct], "proximos_jogos")
+                   "Odd Casa UT", "Odd Vis UT", "OO", "OU"] + [f"Prev. {m}" for m in MERCADOS])
+            tt = pt(t[ct])
+            st.dataframe(tt, hide_index=True, use_container_width=True)
+            botao_excel(tt, "proximos_jogos")
 
 # ---------- BACKTEST ----------
 with aba4:
@@ -684,11 +786,12 @@ with aba4:
         b = RES[chave].get("bt")
         if not b:
             continue
-        a, u = b["todos"], b["unan"]
+        a, u, l = b["todos"], b["unan"], b["ult"]
         lin.append({"Liga": CODIGOS[cod], "Mercado": m,
                     "Dias": a["dias"], "Acerto %": a["acerto"], "Lucro": a["lucro"], "ROI %": a["roi"],
                     "Dias unân.": u["dias"], "Acerto unân. %": u["acerto"],
-                    "Lucro unân.": u["lucro"], "ROI unân. %": u["roi"]})
+                    "Lucro unân.": u["lucro"], "ROI unân. %": u["roi"],
+                    f"Acerto últ. {ULT} %": l["acerto"], f"ROI últ. {ULT} %": l["roi"]})
     if not lin:
         st.info("Sem dados suficientes para o backtest.")
     else:
@@ -699,9 +802,35 @@ with aba4:
         cards(*[card(f"{m} · lucro unânimes", f"{v:+,.0f}".replace(",", "."))
                 for m, v in resumo["Lucro unân."].items()])
         cor = lambda v: ("color:#16a34a" if v > 0 else "color:#dc2626") if pd.notna(v) else ""
-        st.dataframe(bt.style.map(cor, subset=["ROI %", "ROI unân. %"]).format(precision=1),
-                     hide_index=True, use_container_width=True, height=600)
+        st.dataframe(bt.style.map(cor, subset=["ROI %", "ROI unân. %", f"ROI últ. {ULT} %"])
+                     .format(precision=1), hide_index=True, use_container_width=True, height=600)
         botao_excel(bt, "backtest")
+
+# ---------- HISTÓRICO DE PREVISÕES ----------
+with aba5:
+    h = conferir_hist(RES)
+    if h.empty:
+        st.info("Ainda não há previsões salvas.")
+    else:
+        so_un = st.checkbox("Só unânimes", value=True)
+        if so_un:
+            h = h[h["Unânime"].astype(str) == "True"]
+        conf = h[h["Resultado"] != "Aguardando"]
+        ac = (conf["Resultado"] == "ACERTOU").sum()
+        cards(card("Previsões salvas", len(h)), card("Conferidas", len(conf)),
+              card("Acertos", f"{ac}/{len(conf)} ({100 * ac / len(conf):.0f}%)" if len(conf) else "—"),
+              card("Aguardando resultado", (h["Resultado"] == "Aguardando").sum()))
+        v = h.copy()
+        for c in ("Previsão", "Prev. histórico", "Real"):
+            v[c] = v[c].map(fmt)
+        v["Base até"] = pd.to_datetime(v["Base até"]).dt.strftime("%d/%m/%Y")
+        v = v[["Salvo em", "Liga", "Mercado", "K", "Base até", "Data do jogo", "Previsão",
+               "Prev. histórico", "Unânime", "Real", "Resultado"]].iloc[::-1]
+        cr = {"ACERTOU": "background-color:#bbf7d0;color:#14532d;font-weight:600",
+              "ERROU": "background-color:#fecaca;color:#7f1d1d;font-weight:600"}
+        st.dataframe(v.style.map(lambda x: cr.get(x, ""), subset=["Resultado"]),
+                     hide_index=True, use_container_width=True, height=600)
+        botao_excel(v, "historico_previsoes")
 
 # ---------- RODAPÉ ----------
 st.markdown(f'''<div class="rodape">Teoria dos Retornos · Dados: football-data.co.uk ·
