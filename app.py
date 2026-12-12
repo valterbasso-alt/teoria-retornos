@@ -6,7 +6,7 @@ import numpy as np, pandas as pd, streamlit as st
 from numpy.lib.stride_tricks import sliding_window_view as swv
 
 st.set_page_config(page_title="Teoria dos Retornos", layout="wide",
-                   initial_sidebar_state="collapsed")
+                   initial_sidebar_state="expanded")
 
 NL, NC, NH, JI, JV, JN = 16, 8, 4, 5, 10, 5
 JANELA = 101       # datas anteriores usadas na busca (101 + atual = 102)
@@ -48,6 +48,7 @@ MARGEM, FATOR_1T = 0.06, 0.45
 
 M_UT, M_JT, M_OV = "Ganha um dos tempos", "Jogo todo", "Over 2,5"
 MERCADOS = [M_UT, M_JT, M_OV]
+CURTO = {M_UT: "1º/2º", M_JT: "FT", M_OV: "Gols"}   # nomes curtos (barra lateral)
 
 # ================= COLUNAS EM PORTUGUÊS =================
 PT = {"data": "Data", "HomeTeam": "Mandante", "AwayTeam": "Visitante",
@@ -90,6 +91,9 @@ def curto(m, p):   # texto curto: Casa → 1º/2º | Casa FT | Over 2,5
 def badge(txt, cor):
     return f'<span class="badge" style="background:{cor}22;color:{cor};border-color:{cor}">{txt}</span>'
 
+def cor_pct(v):   # verde ≥ 50 · amarelo 40–49 · vermelho < 40
+    return "#16a34a" if v >= 50 else ("#eab308" if v >= 40 else "#dc2626")
+
 TEMAS = {
     "escuro": dict(bg="#0f172a", surface="#1e293b", head="#0b1220", text="#e2e8f0",
                    muted="#94a3b8", border="#334155", band0="#1e293b", band1="#162033",
@@ -106,15 +110,40 @@ CSS = """
 [data-testid="stIconMaterial"], .material-symbols-rounded, .material-icons
   {font-family:'Material Symbols Rounded' !important;}
 .stApp {background:var(--bg); color:var(--text);}
+
+/* ---------- BARRA LATERAL ---------- */
 [data-testid="stSidebar"] {background:var(--surface); border-right:1px solid var(--border);
-  min-width:220px !important; max-width:220px !important; width:220px !important;}
-[data-testid="stSidebar"] .block-container, [data-testid="stSidebarContent"] {padding:1rem .8rem;}
-[data-testid="stSidebar"] p, [data-testid="stSidebar"] label {font-size:.82rem;}
-[data-testid="stSidebar"] div[data-testid="stVerticalBlock"] {gap:.5rem;}
+  min-width:230px !important; max-width:230px !important; width:230px !important;}
+[data-testid="stSidebar"] .block-container, [data-testid="stSidebarContent"] {padding:.8rem .75rem;}
+[data-testid="stSidebar"] p, [data-testid="stSidebar"] label {font-size:.8rem;}
+[data-testid="stSidebar"] div[data-testid="stVerticalBlock"] {gap:.45rem;}
+[data-testid="stSidebar"] hr {margin:.35rem 0;}
+[data-testid="stSidebar"] [data-testid="stCaptionContainer"] p {font-size:.7rem; color:var(--muted); margin:0;}
+[data-testid="stSidebar"] [data-baseweb="input"], [data-testid="stSidebar"] [data-baseweb="select"] > div
+  {min-height:32px !important;}
+[data-testid="stSidebar"] .stButton button {min-height:32px; padding:0 .4rem;}
+[data-testid="stSidebar"] [data-testid="stButtonGroup"] button
+  {min-height:26px; padding:2px 12px; font-size:.75rem;}
+[data-testid="stSidebar"] [data-testid="stExpander"] {border-radius:10px; background:var(--inp);}
+[data-testid="stSidebar"] [data-testid="stExpander"] summary {padding:.35rem .6rem;}
+[data-testid="stSidebar"] [data-testid="stExpander"] summary p
+  {font-size:.72rem !important; text-transform:uppercase; letter-spacing:.05em; color:var(--muted) !important;}
+.sb-t {font-size:.7rem; color:var(--muted); text-transform:uppercase; letter-spacing:.05em;
+  font-weight:700; margin:8px 0 5px;}
 .sb-box {background:var(--inp); border:1px solid var(--border); border-radius:10px;
-  padding:8px 10px; font-size:.8rem; line-height:1.55; color:var(--text);}
-.sb-box b {color:var(--text);} .sb-t {font-size:.72rem; color:var(--muted); text-transform:uppercase;
-  letter-spacing:.05em; font-weight:700; margin:4px 0 2px;}
+  padding:8px 10px; font-size:.78rem; color:var(--text);}
+.sb-grid {display:grid; grid-template-columns:1fr 1fr; gap:6px;}
+.sb-kpi {background:var(--inp); border:1px solid var(--border); border-radius:8px; padding:6px 9px;}
+.sb-kpi b {display:block; font-size:1.15rem; line-height:1.15; color:var(--text);}
+.sb-kpi span {font-size:.66rem; color:var(--muted); text-transform:uppercase; letter-spacing:.03em;}
+.sb-row {display:flex; justify-content:space-between; align-items:baseline; font-size:.78rem;}
+.sb-row + .sb-bar {margin-bottom:8px;} .sb-bar:last-child {margin-bottom:0;}
+.sb-row small {color:var(--muted); font-size:.66rem; margin-left:4px; font-weight:400;}
+.sb-bar {height:5px; background:var(--border); border-radius:4px; overflow:hidden; margin-top:3px;}
+.sb-bar i {display:block; height:100%; border-radius:4px;}
+.sb-leg {display:grid; grid-template-columns:1fr 1fr; gap:5px 8px; font-size:.74rem;
+  white-space:nowrap; color:var(--text);}
+
 [data-testid="stHeader"] {background:transparent;}
 .stApp h1,.stApp h2,.stApp h3,.stApp h4,.stApp p,.stApp label {color:var(--text);}
 .block-container {padding-top:2rem; max-width:100%;}
@@ -561,16 +590,29 @@ def mostrar_viz(v, K):
     st.dataframe(v[["Rank", "Data", "Dist.", "Dominante do dia"]].round(3),
                  hide_index=True, use_container_width=True)
 
+def sb_titulo(txt):
+    st.markdown(f'<div class="sb-t">{txt}</div>', unsafe_allow_html=True)
+
 def sb_box(titulo, html):
     st.markdown(f'<div class="sb-t">{titulo}</div><div class="sb-box">{html}</div>',
                 unsafe_allow_html=True)
 
+def sb_kpis(titulo, itens):   # itens = [(valor, rótulo)]
+    cel = "".join(f'<div class="sb-kpi"><b>{v}</b><span>{r}</span></div>' for v, r in itens)
+    st.markdown(f'<div class="sb-t">{titulo}</div><div class="sb-grid">{cel}</div>',
+                unsafe_allow_html=True)
+
+# ---------- BARRA LATERAL: CONFIGURAÇÃO ----------
 with st.sidebar:
-    escuro = st.toggle("Tema escuro", value=True)
-    K = st.number_input("Vizinhos (K)", 3, 10, 3)
-    if st.button("Atualizar dados", use_container_width=True):
-        atual.clear(); proximos.clear(); processar.clear()
-    st.caption(f"Temporada: 20{TEMP_ATUAL[:2]}/20{TEMP_ATUAL[2:]}")
+    escuro = st.toggle("🌙 Tema escuro", value=True)
+    sb_titulo("Vizinhos (K)")
+    c_k, c_b = st.columns([3, 2], gap="small", vertical_alignment="center")
+    with c_k:
+        K = st.number_input("Vizinhos (K)", 3, 10, 3, label_visibility="collapsed")
+    with c_b:
+        if st.button("🔄", help="Atualizar dados", use_container_width=True):
+            atual.clear(); proximos.clear(); processar.clear()
+    st.caption(f"Temporada 20{TEMP_ATUAL[:2]}/20{TEMP_ATUAL[2:]}")
 
 aplicar_tema("escuro" if escuro else "claro")
 HOJE = pd.Timestamp.now(tz="America/Sao_Paulo").normalize().tz_localize(None)
@@ -593,7 +635,7 @@ K = {K} vizinhos · janela de {JANELA} datas</div></div>''', unsafe_allow_html=T
 # ---------- AVISOS DE FALHA ----------
 if FALHAS:
     st.error("Não carregaram (falha no download): **" + ", ".join(FALHAS) + "**. "
-             "Clique em *Atualizar dados* na barra lateral para tentar de novo.")
+             "Clique em 🔄 na barra lateral para tentar de novo.")
 if SEM_ATUAL:
     with st.expander(f"Aviso: {len(SEM_ATUAL)} liga(s) sem dados da temporada atual"):
         st.write(", ".join(SEM_ATUAL))
@@ -634,14 +676,18 @@ UNAN = [(ch, ligas[ch][2], ligas[ch][3], r) for ch, r in RES.items() if unanime(
 UNAN.sort(key=lambda x: (x[3]["prev"] != x[3]["prev_geral"],
                          list(CODIGOS).index(x[1]), MERCADOS.index(x[2])))
 
-# ---------- BARRA LATERAL: FILTROS, RESUMO, DESEMPENHO, LEGENDA ----------
+# ---------- BARRA LATERAL: FILTROS ----------
 with st.sidebar:
     st.divider()
-    st.markdown('<div class="sb-t">Filtros</div>', unsafe_allow_html=True)
-    f_merc = st.multiselect("Métodos", MERCADOS, default=MERCADOS)
+    sb_titulo("Filtros")
+    f_merc = st.pills("Métodos", MERCADOS, selection_mode="multi", default=MERCADOS,
+                      format_func=CURTO.get, label_visibility="collapsed", key="f_merc") or []
+    f_merc = [m for m in MERCADOS if m in f_merc]   # mantém a ordem padrão
     ordem_lg = list(CODIGOS.values())
     lig_un = sorted({CODIGOS[c] for _, c, _, _ in UNAN}, key=ordem_lg.index)
-    f_liga = st.multiselect("Ligas", lig_un, placeholder="Todas")
+    f_liga = st.multiselect("Ligas", lig_un, placeholder="Todas as ligas",
+                            label_visibility="collapsed")
+    st.caption("Filtra a seção Unânimes")
 
 UNAN = [u for u in UNAN if u[2] in f_merc and (not f_liga or CODIGOS[u[1]] in f_liga)]
 
@@ -651,28 +697,38 @@ def jogos_rodada(cods):
     j = fx[fx["Div"].isin(cods)].copy()
     return j[j["data"].dt.normalize() == pd.to_datetime(j["Div"].map(PROX))]
 
+# ---------- BARRA LATERAL: RESUMO, DESEMPENHO, LEGENDA ----------
 with st.sidebar:
     fortes_sb = sum(r["prev"] == r["prev_geral"] for *_, r in UNAN)
     n_jog = len(jogos_rodada({c for _, c, _, _ in UNAN}))
-    por_m = "".join(f"{m}: <b>{sum(u[2] == m for u in UNAN)}</b><br>" for m in MERCADOS if m in f_merc)
-    sb_box("Resumo do dia",
-           f"Sinais unânimes: <b>{len(UNAN)}</b><br>Batem histórico: <b>{fortes_sb}</b><br>"
-           f"Jogos na rodada: <b>{n_jog}</b><br>{por_m}")
+    sb_kpis("Resumo do dia",
+            [(len(UNAN), "Unânimes"), (fortes_sb, "Batem hist."), (n_jog, "Jogos")]
+            + [(sum(u[2] == m for u in UNAN), CURTO[m]) for m in f_merc])
 
     des = ""
-    for m in MERCADOS:
+    for m in f_merc:
         a = d_ = 0
         for ch, (_, _, _, mm) in ligas.items():
             b = RES[ch].get("bt")
             if mm == m and b:
                 a += b["ult"]["acertos"]; d_ += b["ult"]["dias"]
-        des += f"{m}: <b>{f'{100 * a / d_:.0f}% ({a}/{d_})' if d_ else '—'}</b><br>"
-    sb_box(f"Desempenho (últ. {ULT} unân.)", des)
+        if d_:
+            pc = 100 * a / d_; c = cor_pct(pc)
+            des += (f'<div class="sb-row"><span>{CURTO[m]}</span>'
+                    f'<b style="color:{c}">{pc:.0f}%<small>({a}/{d_})</small></b></div>'
+                    f'<div class="sb-bar"><i style="width:{pc:.0f}%;background:{c}"></i></div>')
+        else:
+            des += f'<div class="sb-row"><span>{CURTO[m]}</span><b>—</b></div><div class="sb-bar"></div>'
+    sb_box(f"Desempenho (últ. {ULT} unân.)", des or "Nenhum método selecionado")
 
-    sb_box("Legenda",
-           "🟢 Casa · 🔵 Visit. · 🟡 Empate<br>🟠 Over 2,5 · 🟣 Under 2,5<br>"
-           "<b>→ 1º/2º</b> ganha um dos tempos<br><b>FT</b> jogo todo<br>"
-           "✅ bate com histórico · ❌ não bate")
+    with st.expander("Legenda", expanded=False):
+        st.markdown('<div class="sb-leg">'
+                    '<span>🟢 Casa</span><span>🔵 Visitante</span>'
+                    '<span>🟡 Empate</span><span>🟠 Over 2,5</span>'
+                    '<span>🟣 Under 2,5</span><span>✅ Bate hist.</span>'
+                    '<span><b>→ 1º/2º</b> um tempo</span><span>❌ Não bate</span>'
+                    '<span><b>FT</b> jogo todo</span><span><b>Gols</b> Over 2,5</span>'
+                    '</div>', unsafe_allow_html=True)
 
 # ---------- SEÇÕES RECOLHÍVEIS (uma embaixo da outra) ----------
 sec0 = st.expander(f"Unânimes ({len(UNAN)})", expanded=True)
