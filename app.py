@@ -49,6 +49,7 @@ MARGEM, FATOR_1T = 0.06, 0.45
 M_UT, M_JT, M_OV = "Ganha um dos tempos", "Jogo todo", "Over 2,5"
 MERCADOS = [M_UT, M_JT, M_OV]
 CURTO = {M_UT: "1º/2º", M_JT: "FT", M_OV: "Gols"}   # nomes curtos (barra lateral)
+COR_MERC = {M_UT: "#8b5cf6", M_JT: "#3b82f6", M_OV: "#f59e0b"}   # cores da barra do resumo
 
 # ================= COLUNAS EM PORTUGUÊS =================
 PT = {"data": "Data", "HomeTeam": "Mandante", "AwayTeam": "Visitante",
@@ -104,46 +105,93 @@ TEMAS = {
 }
 
 CSS = """
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
 .stApp, .stApp p, .stApp div, .stApp label, .stApp input, .stApp button, .stApp th, .stApp td,
 .stApp h1, .stApp h2, .stApp h3 {font-family:'Inter',sans-serif;}
 [data-testid="stIconMaterial"], .material-symbols-rounded, .material-icons
   {font-family:'Material Symbols Rounded' !important;}
 .stApp {background:var(--bg); color:var(--text);}
 
-/* ---------- BARRA LATERAL ---------- */
+/* ================= BARRA LATERAL (260px · margens 16px · base 8px) ================= */
+:root {--sb-acc:#3b82f6; --sb-card:rgba(127,127,127,.07); --sb-r:8px;}
 [data-testid="stSidebar"] {background:var(--surface); border-right:1px solid var(--border);
-  min-width:230px !important; max-width:230px !important; width:230px !important;}
-[data-testid="stSidebar"] .block-container, [data-testid="stSidebarContent"] {padding:.8rem .75rem;}
-[data-testid="stSidebar"] p, [data-testid="stSidebar"] label {font-size:.8rem;}
-[data-testid="stSidebar"] div[data-testid="stVerticalBlock"] {gap:.45rem;}
-[data-testid="stSidebar"] hr {margin:.35rem 0;}
-[data-testid="stSidebar"] [data-testid="stCaptionContainer"] p {font-size:.7rem; color:var(--muted); margin:0;}
-[data-testid="stSidebar"] [data-baseweb="input"], [data-testid="stSidebar"] [data-baseweb="select"] > div
-  {min-height:32px !important;}
-[data-testid="stSidebar"] .stButton button {min-height:32px; padding:0 .4rem;}
-[data-testid="stSidebar"] [data-testid="stButtonGroup"] button
-  {min-height:26px; padding:2px 12px; font-size:.75rem;}
-[data-testid="stSidebar"] [data-testid="stExpander"] {border-radius:10px; background:var(--inp);}
-[data-testid="stSidebar"] [data-testid="stExpander"] summary {padding:.35rem .6rem;}
-[data-testid="stSidebar"] [data-testid="stExpander"] summary p
-  {font-size:.72rem !important; text-transform:uppercase; letter-spacing:.05em; color:var(--muted) !important;}
-.sb-t {font-size:.7rem; color:var(--muted); text-transform:uppercase; letter-spacing:.05em;
-  font-weight:700; margin:8px 0 5px;}
-.sb-box {background:var(--inp); border:1px solid var(--border); border-radius:10px;
-  padding:8px 10px; font-size:.78rem; color:var(--text);}
-.sb-grid {display:grid; grid-template-columns:1fr 1fr; gap:6px;}
-.sb-kpi {background:var(--inp); border:1px solid var(--border); border-radius:8px; padding:6px 9px;}
-.sb-kpi b {display:block; font-size:1.15rem; line-height:1.15; color:var(--text);}
-.sb-kpi span {font-size:.66rem; color:var(--muted); text-transform:uppercase; letter-spacing:.03em;}
-.sb-row {display:flex; justify-content:space-between; align-items:baseline; font-size:.78rem;}
-.sb-row + .sb-bar {margin-bottom:8px;} .sb-bar:last-child {margin-bottom:0;}
-.sb-row small {color:var(--muted); font-size:.66rem; margin-left:4px; font-weight:400;}
-.sb-bar {height:5px; background:var(--border); border-radius:4px; overflow:hidden; margin-top:3px;}
-.sb-bar i {display:block; height:100%; border-radius:4px;}
-.sb-leg {display:grid; grid-template-columns:1fr 1fr; gap:5px 8px; font-size:.74rem;
-  white-space:nowrap; color:var(--text);}
+  min-width:260px !important; max-width:260px !important; width:260px !important;}
+[data-testid="stSidebarHeader"] {height:1.6rem !important; min-height:1.6rem !important; padding:0 .5rem !important;}
+[data-testid="stSidebarContent"] {padding-top:0 !important;}
+[data-testid="stSidebarUserContent"] {padding:0 16px 16px !important; margin-top:-.8rem;}
+[data-testid="stSidebar"] div[data-testid="stVerticalBlock"] {gap:8px;}
+[data-testid="stSidebar"] [data-testid="stHorizontalBlock"] {gap:6px !important;}
+[data-testid="stSidebar"] p, [data-testid="stSidebar"] label {font-size:13px;}
 
+/* cabeçalho */
+.sb-brand {display:flex; flex-direction:column; line-height:1.15;}
+.sb-brand b {font-size:14px; font-weight:700; letter-spacing:-.01em; color:var(--text);}
+.sb-brand span {font-size:11px; color:var(--muted); margin-top:2px;}
+[data-testid="stSidebar"] .stButton button {width:30px; height:30px; min-height:30px; padding:0;
+  margin-left:auto; border-radius:var(--sb-r); border:1px solid var(--border); background:var(--sb-card);
+  display:flex; align-items:center; justify-content:center; font-size:14px;}
+[data-testid="stSidebar"] .stButton button:hover {border-color:var(--sb-acc); color:var(--sb-acc);}
+
+/* rótulo de seção */
+.sb-lbl {display:flex; justify-content:space-between; align-items:center; margin:20px 0 4px;
+  padding-left:8px; border-left:3px solid var(--sb-acc); font-size:11px; font-weight:700;
+  letter-spacing:.08em; text-transform:uppercase; color:var(--text); opacity:.85;}
+.sb-val {color:var(--sb-acc); font-size:13px; letter-spacing:0;}
+
+/* grupos de botões (K e mercados): largura total, partes iguais */
+[data-testid="stSidebar"] [data-testid="stButtonGroup"] {width:100%;}
+[data-testid="stSidebar"] [data-testid="stButtonGroup"] div:has(> button)
+  {display:flex !important; flex-wrap:nowrap !important; gap:4px !important; width:100%;}
+[data-testid="stSidebar"] [data-testid="stButtonGroup"] button {flex:1 1 0; min-width:0 !important;
+  height:32px; min-height:32px; padding:0 4px !important; border-radius:var(--sb-r) !important;
+  border:1px solid var(--border) !important; background:var(--sb-card) !important;
+  color:var(--muted) !important; font-size:13px; font-weight:600;}
+[data-testid="stSidebar"] [data-testid="stButtonGroup"] button:hover {border-color:var(--sb-acc) !important;}
+[data-testid="stSidebar"] [data-testid="stBaseButton-segmented_controlActive"]
+  {background:var(--sb-acc) !important; border-color:var(--sb-acc) !important; color:#fff !important;}
+[data-testid="stSidebar"] [data-testid="stBaseButton-pillsActive"]
+  {background:rgba(59,130,246,.15) !important; border-color:var(--sb-acc) !important; color:var(--text) !important;}
+[data-testid="stSidebar"] [data-testid="stBaseButton-pills"],
+[data-testid="stSidebar"] [data-testid="stBaseButton-pillsActive"] {height:36px; min-height:36px;}
+
+/* seletor de ligas */
+[data-testid="stSidebar"] [data-baseweb="select"] > div {min-height:36px !important;
+  border-radius:var(--sb-r) !important; background:var(--sb-card) !important;
+  border:1px solid var(--border) !important; font-size:13px;}
+
+/* cartões */
+.sb-card {background:var(--sb-card); border:1px solid var(--border); border-radius:var(--sb-r);
+  padding:12px; color:var(--text);}
+.sb-hero {display:flex; justify-content:space-between; align-items:baseline;}
+.sb-hero b {font-size:28px; font-weight:800; line-height:1;}
+.sb-hero span {font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:var(--muted);}
+.sb-sep {height:1px; background:var(--border); margin:10px 0;}
+.sb-duo {display:grid; grid-template-columns:1fr 1fr; gap:8px;}
+.sb-duo div {display:flex; flex-direction:column;}
+.sb-duo b {font-size:18px; font-weight:700; line-height:1.1;}
+.sb-duo span {font-size:11px; color:var(--muted);}
+.sb-stack {display:flex; height:6px; border-radius:3px; overflow:hidden; background:var(--border); gap:2px;}
+.sb-stack i {display:block; height:100%;}
+.sb-leg-m {display:flex; justify-content:space-between; margin-top:6px; font-size:11px; color:var(--muted);}
+.sb-leg-m em {font-style:normal; display:inline-flex; align-items:center; gap:4px;}
+.sb-leg-m em::before {content:""; width:6px; height:6px; border-radius:50%; background:var(--c);}
+.sb-leg-m b {color:var(--text);}
+
+/* desempenho */
+.sb-perf + .sb-perf {margin-top:10px;}
+.sb-perf .l {display:flex; justify-content:space-between; align-items:baseline; font-size:13px;}
+.sb-perf .l b {font-weight:700;}
+.sb-perf .l small {font-size:11px; color:var(--muted); margin-left:4px; font-weight:400;}
+.sb-perf .bar {height:4px; border-radius:2px; background:var(--border); margin-top:5px; overflow:hidden;}
+.sb-perf .bar i {display:block; height:100%; border-radius:2px;}
+
+/* legenda (popover) */
+[data-testid="stSidebar"] [data-testid="stPopover"] button {width:100% !important; height:30px;
+  min-height:30px; margin-top:16px; font-size:12px; border-radius:var(--sb-r);
+  border:1px solid var(--border); background:transparent; color:var(--muted);}
+.sb-leg {display:grid; grid-template-columns:1fr 1fr; gap:6px 14px; font-size:12px; white-space:nowrap;}
+
+/* ================= ÁREA PRINCIPAL ================= */
 [data-testid="stHeader"] {background:transparent;}
 .stApp h1,.stApp h2,.stApp h3,.stApp h4,.stApp p,.stApp label {color:var(--text);}
 .block-container {padding-top:2rem; max-width:100%;}
@@ -590,74 +638,42 @@ def mostrar_viz(v, K):
     st.dataframe(v[["Rank", "Data", "Dist.", "Dominante do dia"]].round(3),
                  hide_index=True, use_container_width=True)
 
-def sb_titulo(txt):
-    st.markdown(f'<div class="sb-t">{txt}</div>', unsafe_allow_html=True)
+def sb_rotulo(txt, valor=""):
+    v = f'<span class="sb-val">{valor}</span>' if valor != "" else ""
+    st.markdown(f'<div class="sb-lbl"><span>{txt}</span>{v}</div>', unsafe_allow_html=True)
 
-def sb_box(titulo, html):
-    st.markdown(f'<div class="sb-t">{titulo}</div><div class="sb-box">{html}</div>',
-                unsafe_allow_html=True)
+def sb_card(html):
+    st.markdown(f'<div class="sb-card">{html}</div>', unsafe_allow_html=True)
 
-def sb_kpis(titulo, itens):   # itens = [(valor, rótulo)]
-    cel = "".join(f'<div class="sb-kpi"><b>{v}</b><span>{r}</span></div>' for v, r in itens)
-    st.markdown(f'<div class="sb-t">{titulo}</div><div class="sb-grid">{cel}</div>',
-                unsafe_allow_html=True)
+# ---------- BARRA LATERAL: CABEÇALHO E MODELO ----------
+if "tema_escuro" not in st.session_state:
+    st.session_state.tema_escuro = True
 
-# ---------- BARRA LATERAL: CONFIGURAÇÃO ----------
 with st.sidebar:
-    escuro = st.toggle("🌙", value=True, key="tema_escuro", help="Tema escuro")
-    sb_titulo("Vizinhos (K)")
-    c_k, c_b = st.columns([4, 1], gap="small", vertical_alignment="center")
-    with c_k:
-        K = st.number_input("Vizinhos (K)", min_value=3, max_value=10, value=3, step=1,
-                            label_visibility="collapsed", key="k_viz")
-    with c_b:
-        if st.button("🔄", help="Atualizar dados", key="btn_atualizar"):
+    c_m, c_t, c_r = st.columns([6, 2, 2], gap="small", vertical_alignment="center")
+    with c_m:
+        st.markdown(f'<div class="sb-brand"><b>Teoria dos Retornos</b>'
+                    f'<span>Temporada {TEMP_ATUAL[:2]}/{TEMP_ATUAL[2:]}</span></div>',
+                    unsafe_allow_html=True)
+    with c_t:
+        if st.button("☀️" if st.session_state.tema_escuro else "🌙",
+                     key="btn_tema", help="Alternar tema"):
+            st.session_state.tema_escuro = not st.session_state.tema_escuro
+            st.rerun()
+    with c_r:
+        if st.button("🔄", key="btn_atualizar", help="Atualizar dados"):
             atual.clear(); proximos.clear(); processar.clear()
             st.rerun()
-    st.markdown(f'<div class="sb-temp">Temporada 20{TEMP_ATUAL[:2]}/20{TEMP_ATUAL[2:]}</div>',
-                unsafe_allow_html=True)
 
+    k_mostra = st.session_state.get("k_viz") or st.session_state.get("k_ult", 3)
+    sb_rotulo("Vizinhos (K)", k_mostra)
+    K = st.segmented_control("K", list(range(3, 11)), default=3, key="k_viz",
+                             label_visibility="collapsed")
+    K = K or st.session_state.get("k_ult", 3)   # se desmarcar, mantém o último
+    st.session_state.k_ult = K
+
+escuro = st.session_state.tema_escuro
 aplicar_tema("escuro" if escuro else "claro")
-
-# ---------- AJUSTE VISUAL DA BARRA LATERAL ----------
-st.markdown("""<style>
-[data-testid="stSidebar"] {min-width:230px !important; max-width:230px !important; width:230px !important;}
-[data-testid="stSidebarHeader"] {height:2rem !important; min-height:2rem !important; padding:.3rem .5rem !important;}
-[data-testid="stSidebarContent"] {padding-top:0 !important;}
-[data-testid="stSidebarUserContent"] {padding-top:0 !important; margin-top:-1.2rem;}
-[data-testid="stSidebar"] div[data-testid="stVerticalBlock"] {gap:.4rem;}
-
-/* K: caixa compacta com − e + */
-[data-testid="stSidebar"] [data-testid="stNumberInput"] [data-baseweb="input"]
-  {height:32px !important; min-height:32px !important;}
-[data-testid="stSidebar"] [data-testid="stNumberInput"] input
-  {text-align:center; font-weight:700; font-size:.85rem; padding:0 !important;}
-[data-testid="stSidebar"] [data-testid="stNumberInput"] button
-  {width:28px !important; min-width:28px !important; height:32px !important;}
-[data-testid="stSidebar"] .stButton button
-  {height:32px; min-height:32px; width:32px; padding:0; margin:auto;
-   display:flex; align-items:center; justify-content:center;}
-
-/* temporada discreta */
-.sb-temp {text-align:center; font-size:.68rem; color:var(--muted); margin:-2px 0 4px;}
-
-/* títulos com respiro antes dos botões */
-.sb-t {display:flex !important; align-items:center; gap:8px; font-size:.68rem; color:var(--muted);
-  text-transform:uppercase; letter-spacing:.06em; font-weight:700; margin:14px 0 10px !important;}
-.sb-t::before, .sb-t::after {content:""; flex:1; height:1px; background:var(--border);}
-
-/* botões FT / Gols */
-[data-testid="stSidebar"] [data-testid="stButtonGroup"] {margin-top:4px;}
-[data-testid="stSidebar"] [data-testid="stButtonGroup"] > div {justify-content:center;}
-[data-testid="stSidebar"] [data-testid="stButtonGroup"] button
-  {min-height:26px; padding:2px 14px; font-size:.75rem;}
-
-.sb-kpi {text-align:center; padding:7px 4px !important;}
-.sb-kpi b {font-size:1.2rem !important;}
-.sb-kpi span {font-size:.62rem !important;}
-.sb-row {gap:6px; font-size:.76rem !important; white-space:nowrap;}
-.sb-row small {font-size:.62rem !important; margin-left:3px;}
-</style>""", unsafe_allow_html=True)
 
 HOJE = pd.Timestamp.now(tz="America/Sao_Paulo").normalize().tz_localize(None)
 
@@ -722,16 +738,16 @@ UNAN.sort(key=lambda x: (x[3]["prev"] != x[3]["prev_geral"],
 
 # ---------- BARRA LATERAL: FILTROS ----------
 with st.sidebar:
-    st.divider()
-    sb_titulo("Filtros")
+    sb_rotulo("Mercados")
     f_merc = st.pills("Métodos", MERCADOS, selection_mode="multi", default=MERCADOS,
                       format_func=CURTO.get, label_visibility="collapsed", key="f_merc") or []
     f_merc = [m for m in MERCADOS if m in f_merc]   # mantém a ordem padrão
+
     ordem_lg = list(CODIGOS.values())
     lig_un = sorted({CODIGOS[c] for _, c, _, _ in UNAN}, key=ordem_lg.index)
+    sb_rotulo("Ligas")
     f_liga = st.multiselect("Ligas", lig_un, placeholder="Todas as ligas",
                             label_visibility="collapsed")
-    st.caption("Filtra a seção Unânimes")
 
 UNAN = [u for u in UNAN if u[2] in f_merc and (not f_liga or CODIGOS[u[1]] in f_liga)]
 
@@ -745,9 +761,21 @@ def jogos_rodada(cods):
 with st.sidebar:
     fortes_sb = sum(r["prev"] == r["prev_geral"] for *_, r in UNAN)
     n_jog = len(jogos_rodada({c for _, c, _, _ in UNAN}))
-    sb_kpis("Resumo do dia",
-            [(len(UNAN), "Unânimes"), (fortes_sb, "Batem hist."), (n_jog, "Jogos")]
-            + [(sum(u[2] == m for u in UNAN), CURTO[m]) for m in f_merc])
+    tot = len(UNAN)
+    cont = {m: sum(u[2] == m for u in UNAN) for m in f_merc}
+
+    barra = "".join(f'<i style="width:{100 * n / tot:.1f}%;background:{COR_MERC[m]}"></i>'
+                    for m, n in cont.items() if n) if tot else ""
+    leg = "".join(f'<em style="--c:{COR_MERC[m]}">{CURTO[m]} <b>{n}</b></em>'
+                  for m, n in cont.items())
+
+    sb_rotulo("Resumo do dia")
+    sb_card(f'<div class="sb-hero"><b>{tot}</b><span>Unânimes</span></div>'
+            f'<div class="sb-sep"></div>'
+            f'<div class="sb-duo"><div><b>{fortes_sb}</b><span>Batem hist.</span></div>'
+            f'<div><b>{n_jog}</b><span>Jogos</span></div></div>'
+            f'<div class="sb-sep"></div>'
+            f'<div class="sb-stack">{barra}</div><div class="sb-leg-m">{leg}</div>')
 
     des = ""
     for m in f_merc:
@@ -758,19 +786,22 @@ with st.sidebar:
                 a += b["ult"]["acertos"]; d_ += b["ult"]["dias"]
         if d_:
             pc = 100 * a / d_; c = cor_pct(pc)
-            des += (f'<div class="sb-row"><span>{CURTO[m]}</span>'
-                    f'<b style="color:{c}">{pc:.0f}%<small>({a}/{d_})</small></b></div>'
-                    f'<div class="sb-bar"><i style="width:{pc:.0f}%;background:{c}"></i></div>')
+            des += (f'<div class="sb-perf"><div class="l"><span>{CURTO[m]}</span>'
+                    f'<b style="color:{c}">{pc:.0f}%<small>{a}/{d_}</small></b></div>'
+                    f'<div class="bar"><i style="width:{pc:.0f}%;background:{c}"></i></div></div>')
         else:
-            des += f'<div class="sb-row"><span>{CURTO[m]}</span><b>—</b></div><div class="sb-bar"></div>'
-    sb_box(f"Desempenho (últ. {ULT} unân.)", des or "Nenhum método selecionado")
+            des += (f'<div class="sb-perf"><div class="l"><span>{CURTO[m]}</span><b>—</b></div>'
+                    f'<div class="bar"></div></div>')
 
-    with st.expander("Legenda", expanded=False):
+    sb_rotulo(f"Acerto · últ. {ULT}")
+    sb_card(des or '<span style="font-size:12px;opacity:.6">Nenhum mercado selecionado</span>')
+
+    with st.popover("ⓘ  Legenda", use_container_width=True):
         st.markdown('<div class="sb-leg">'
                     '<span>🟢 Casa</span><span>🔵 Visitante</span>'
                     '<span>🟡 Empate</span><span>🟠 Over 2,5</span>'
                     '<span>🟣 Under 2,5</span><span>✅ Bate hist.</span>'
-                    '<span><b>→ 1º/2º</b> um tempo</span><span>❌ Não bate</span>'
+                    '<span><b>1º/2º</b> um tempo</span><span>❌ Não bate</span>'
                     '<span><b>FT</b> jogo todo</span><span><b>Gols</b> Over 2,5</span>'
                     '</div>', unsafe_allow_html=True)
 
@@ -1048,7 +1079,7 @@ with sec5:
                "Prev. histórico", "Unânime", "Real", "Resultado"]].iloc[::-1]
         cr = {"ACERTOU": "background-color:#bbf7d0;color:#14532d;font-weight:600",
               "ERROU": "background-color:#fecaca;color:#7f1d1d;font-weight:600"}
-        ver(v, v.style.map(lambda x: cr.get(x, ""), subset=["Resultado"]),
+        ver(v, v.style.map(lambda x: cr.get(x, "")), subset=["Resultado"]),
             fixas=["Salvo em", "Liga", "Mercado"])
         botao_excel(v, "historico_previsoes")
 
