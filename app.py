@@ -10,6 +10,7 @@ st.set_page_config(page_title="Teoria dos Retornos", layout="wide")
 NL, NC, NH, JI, JV, JN = 16, 8, 4, 5, 10, 5
 JANELA = 101       # datas anteriores usadas na busca (101 + atual = 102)
 ULT = 20           # últimas rodadas unânimes usadas na taxa de acerto
+LINHAS = 15        # linhas visíveis por tabela (ajustar após testes)
 ARQ_HIST = "historico_previsoes.csv"
 
 # ================= CONFIGURAÇÃO =================
@@ -57,6 +58,9 @@ PT = {"data": "Data", "HomeTeam": "Mandante", "AwayTeam": "Visitante",
       "H": "Lucro Casa", "D": "Lucro Empate", "A": "Lucro Visit.",
       "UH": "Lucro Casa (UT)", "UA": "Lucro Visit. (UT)",
       "O": "Lucro Over", "U": "Lucro Under"}
+ODDS_PT = ["Odd Casa", "Odd Empate", "Odd Visit.", "Odd Over 2,5", "Odd Under 2,5",
+           "Odd Casa (UT)", "Odd Visit. (UT)"]
+FIXAS = ["Data", "Liga", "Mandante", "Visitante"]   # colunas congeladas à esquerda
 
 def pt(df):
     return df.rename(columns=PT)
@@ -106,8 +110,8 @@ div[data-testid="stVerticalBlock"] {gap:1.1rem;}
   border:1px solid var(--border); font-weight:600;}
 .stButton button:hover, .stDownloadButton button:hover {border-color:var(--accent); color:var(--accent);}
 [data-testid="stWidgetLabel"] p, [data-testid="stToggle"] p {color:var(--text) !important; font-weight:500;}
-.stTabs [data-baseweb="tab"] p {color:var(--muted); font-weight:600;}
-.stTabs [aria-selected="true"] p {color:var(--text);}
+[data-testid="stExpander"] {background:var(--surface); border:1px solid var(--border); border-radius:14px;}
+[data-testid="stExpander"] summary p {font-size:1.1rem; font-weight:700; color:var(--text);}
 .hdr {background:linear-gradient(135deg,var(--surface),var(--head)); border:1px solid var(--border);
   border-radius:16px; padding:22px 28px; display:flex; justify-content:space-between; align-items:center;}
 .hdr h1 {margin:0; font-size:1.9rem; font-weight:700; letter-spacing:-.02em; color:var(--text);}
@@ -125,7 +129,7 @@ div[data-testid="stVerticalBlock"] {gap:1.1rem;}
 .dot {display:inline-block; width:12px; height:12px; border-radius:50%; margin-right:8px;
       vertical-align:middle; box-shadow:0 0 0 1px rgba(0,0,0,.18);}
 .viz .dot {width:15px; height:15px; margin-right:5px; cursor:help;}
-.tbl-wrap {max-height:680px; overflow:auto; border:1px solid var(--border); border-radius:14px;
+.tbl-wrap {max-height:var(--tblh); overflow:auto; border:1px solid var(--border); border-radius:14px;
            background:var(--surface);}
 .tbl {width:100%; border-collapse:separate; border-spacing:0; font-size:.9rem;}
 .tbl th {position:sticky; top:0; z-index:2; background:var(--head); color:var(--text); text-align:left;
@@ -143,7 +147,7 @@ div[data-testid="stVerticalBlock"] {gap:1.1rem;}
 """
 
 def aplicar_tema(nome):
-    v = TEMAS[nome]
+    v = dict(TEMAS[nome], tblh=f"{LINHAS * 44 + 48}px")   # altura = LINHAS linhas + cabeçalho
     raiz = ":root{" + "".join(f"--{k}:{c};" for k, c in v.items()) + "}"
     st.markdown(f"<style>{raiz}{CSS}</style>", unsafe_allow_html=True)
 
@@ -161,9 +165,32 @@ def tabela(cab, linhas):   # linhas = [(classe ou faixa, [células])]
                 + "".join(f"<th>{c}</th>" for c in cab) + "</tr></thead><tbody>"
                 + corpo + "</tbody></table></div>", unsafe_allow_html=True)
 
+def altura(n):   # altura do st.dataframe: até LINHAS linhas visíveis + cabeçalho fixo
+    return 35 * (min(max(n, 1), LINHAS) + 1) + 3
+
+def ver(df, sty=None, fixas=FIXAS, index=False):
+    """Tabela com altura fixa, cabeçalho fixo, colunas congeladas e odds 0,00."""
+    sty = df.style if sty is None else sty
+    oc = [c for c in ODDS_PT if c in df.columns]
+    if oc:
+        sty = sty.format(precision=2, decimal=",", na_rep="—", subset=oc)
+    cfg = {c: st.column_config.Column(pinned=True) for c in fixas if c in df.columns}
+    st.dataframe(sty, hide_index=not index, use_container_width=True,
+                 height=altura(len(df)), column_config=cfg)
+
 def botao_excel(df, nome):
     buf = io.BytesIO()
-    df.to_excel(buf, index=False)
+    df = df.copy()
+    oc = [c for c in ODDS_PT if c in df.columns]
+    df[oc] = df[oc].round(2)
+    with pd.ExcelWriter(buf, engine="openpyxl") as w:
+        df.to_excel(w, index=False, sheet_name="Dados")
+        ws = w.sheets["Dados"]
+        ws.freeze_panes = "A2"
+        for i, c in enumerate(df.columns, 1):
+            if c in oc:
+                for (cel,) in ws.iter_rows(min_row=2, min_col=i, max_col=i):
+                    cel.number_format = "0.00"   # Excel pt-BR exibe 1,85
     st.download_button("Exportar para Excel", buf.getvalue(), f"{nome}.xlsx",
                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                        key=f"xls_{nome}")
@@ -584,11 +611,16 @@ UNAN = [(ch, ligas[ch][2], ligas[ch][3], r) for ch, r in RES.items() if unanime(
 UNAN.sort(key=lambda x: (x[3]["prev"] != x[3]["prev_geral"],
                          list(CODIGOS).index(x[1]), MERCADOS.index(x[2])))
 
-aba0, aba1, aba2, aba3, aba4, aba5 = st.tabs([f"Unânimes ({len(UNAN)})", "Liga", "Todas as ligas",
-                                              "Próximos jogos", "Backtest", "Histórico de previsões"])
+# ---------- SEÇÕES RECOLHÍVEIS (uma embaixo da outra) ----------
+sec0 = st.expander(f"Unânimes ({len(UNAN)})", expanded=True)
+sec1 = st.expander("Liga", expanded=False)
+sec2 = st.expander("Todas as ligas", expanded=False)
+sec3 = st.expander("Próximos jogos", expanded=False)
+sec4 = st.expander("Backtest", expanded=False)
+sec5 = st.expander("Histórico de previsões", expanded=False)
 
 # ---------- UNÂNIMES ----------
-with aba0:
+with sec0:
     if not UNAN:
         st.info("Nenhuma liga com os 3 vizinhos mais próximos apontando o mesmo resultado.")
     else:
@@ -619,27 +651,29 @@ with aba0:
             if j.empty:
                 st.info("Os jogos dessas ligas ainda não foram publicados.")
             else:
-                desc, hist_ok = {}, {}
+                desc, hist_ok = {}, set()
                 for _, cod, m, r in UNAN:
                     pode, _ = acao(m, r["prev"])
-                    desc.setdefault(cod, []).append(f"{m}: {fmt(r['prev'])}" + (f" → {pode}" if pode else ""))
-                    if r["prev"] == r["prev_geral"]:
-                        hist_ok.setdefault(cod, []).append(m)
+                    bate = r["prev"] == r["prev_geral"]
+                    desc.setdefault(cod, []).append(f"{m}{' ✓' if bate else ''}: {fmt(r['prev'])}"
+                                                    + (f" → {pode}" if pode else ""))
+                    if bate:
+                        hist_ok.add(cod)
                 j["Liga"] = j["Div"].map(CODIGOS)
                 j["Unânime"] = j["Div"].map(lambda c: " | ".join(desc[c]))
-                j["Histórico"] = j["Div"].map(
-                    lambda c: "HISTÓRICO ✓ (" + ", ".join(hist_ok[c]) + ")" if c in hist_ok else "")
+                j["_ok"] = j["Div"].isin(hist_ok)
+                st.caption("✓ = mercado que bate com o histórico completo (linha em verde).")
                 if st.checkbox("Mostrar só os que batem com o histórico"):
-                    j = j[j["Histórico"] != ""]
-                j["_ok"] = j["Histórico"] != ""
+                    j = j[j["_ok"]]
                 j = j.sort_values(["Liga", "_ok", "data"], ascending=[True, False, True])
                 j["data"] = j["data"].dt.strftime("%d/%m/%Y")
-                cj = ["Histórico", "data", "Liga", "HomeTeam", "AwayTeam", "Unânime", "OH", "OD", "OA",
+                cj = ["data", "Liga", "HomeTeam", "AwayTeam", "Unânime", "OH", "OD", "OA",
                       "Odd Casa UT", "Odd Vis UT", "OO", "OU"]
-                jt = pt(j[cj])
+                ok = j["_ok"].tolist()
+                jt = pt(j[cj]).reset_index(drop=True)
                 verde = "background-color:#bbf7d0;color:#14532d;font-weight:600"
-                sty = jt.style.apply(lambda l: [verde if l["Histórico"] else ""] * len(l), axis=1)
-                st.dataframe(sty, hide_index=True, use_container_width=True)
+                sty = jt.style.apply(lambda l: [verde if ok[l.name] else ""] * len(l), axis=1)
+                ver(jt, sty)
                 botao_excel(jt, "unanimes_jogos")
 
 # ---------- LIGA ----------
@@ -671,9 +705,8 @@ def aba_liga():
 
     if publicado:
         st.info(f"Próxima rodada: **{r['alvo']:%d/%m/%Y}** (ainda sem resultado)")
-        st.dataframe(pt(jp[["HomeTeam", "AwayTeam", "OH", "OD", "OA",
-                            "Odd Casa UT", "Odd Vis UT", "OO", "OU"]]),
-                     hide_index=True, use_container_width=True)
+        ver(pt(jp[["HomeTeam", "AwayTeam", "OH", "OD", "OA",
+                   "Odd Casa UT", "Odd Vis UT", "OO", "OU"]]))
     else:
         st.warning(f"Análise da **próxima rodada**, feita com os dados até "
                    f"{r['ultimo']:%d/%m/%Y}. Os jogos e as odds ainda não foram publicados; "
@@ -695,14 +728,15 @@ def aba_liga():
 
         st.subheader(f"Os {K} dias mais parecidos com {rot} ({JANELA} datas anteriores)")
         mostrar_viz(r["vizJ"], K)
-        with st.expander(f"Previsão usando todo o histórico: {fmt(r['prev_geral'])}"):
+        # expander dentro de expander não é permitido -> toggle
+        if st.toggle(f"Previsão usando todo o histórico: {fmt(r['prev_geral'])}"):
             mostrar_viz(r["viz"], K)
 
     st.subheader(f"Últimas {JANELA + 1} datas (inclui a analisada)")
     t = r["dia"].tail(JANELA + 1).iloc[::-1].round(3)
     t["Dominante"] = t["Dominante"].map(fmt)
     t.index = t.index.strftime("%d/%m/%Y"); t.index.name = "Data"
-    st.dataframe(t, use_container_width=True, height=450)
+    st.dataframe(t, use_container_width=True, height=altura(len(t)))
     st.line_chart(r["acu"])
 
     st.subheader("Jogos de cada data")
@@ -729,13 +763,13 @@ def aba_liga():
     j = j[[c for c in cols if c in j.columns]].sort_values("data", ascending=False)
     j["data"] = j["data"].dt.strftime("%d/%m/%Y")
     st.caption(f"{len(j)} jogos")
-    st.dataframe(pt(j), hide_index=True, use_container_width=True)
+    ver(pt(j))
 
-with aba1:
+with sec1:
     aba_liga()
 
 # ---------- TODAS AS LIGAS ----------
-with aba2:
+with sec2:
     st.caption("Passe o mouse sobre as bolinhas para ver a posição, a data e o resultado de cada vizinho.")
     linhas, faixa = [], 0
     for cod, nome in CODIGOS.items():
@@ -754,7 +788,7 @@ with aba2:
             "Confiança", "Pode fazer", "ROI backtest", "Último", "Analisada"], linhas)
 
 # ---------- PRÓXIMOS JOGOS ----------
-with aba3:
+with sec3:
     if fx.empty:
         st.info("Nenhum jogo futuro disponível no momento.")
     else:
@@ -773,12 +807,12 @@ with aba3:
             t["data"] = t["data"].dt.strftime("%d/%m/%Y")
             ct = (["data", "Liga", "HomeTeam", "AwayTeam", "OH", "OD", "OA",
                    "Odd Casa UT", "Odd Vis UT", "OO", "OU"] + [f"Prev. {m}" for m in MERCADOS])
-            tt = pt(t[ct])
-            st.dataframe(tt, hide_index=True, use_container_width=True)
+            tt = pt(t[ct]).reset_index(drop=True)
+            ver(tt)
             botao_excel(tt, "proximos_jogos")
 
 # ---------- BACKTEST ----------
-with aba4:
+with sec4:
     st.caption("Simulação walk-forward: em cada data passada, a previsão usa só as datas anteriores. "
                "Stake de 100 por jogo, apostando no resultado previsto.")
     lin = []
@@ -802,12 +836,12 @@ with aba4:
         cards(*[card(f"{m} · lucro unânimes", f"{v:+,.0f}".replace(",", "."))
                 for m, v in resumo["Lucro unân."].items()])
         cor = lambda v: ("color:#16a34a" if v > 0 else "color:#dc2626") if pd.notna(v) else ""
-        st.dataframe(bt.style.map(cor, subset=["ROI %", "ROI unân. %", f"ROI últ. {ULT} %"])
-                     .format(precision=1), hide_index=True, use_container_width=True, height=600)
+        ver(bt, bt.style.map(cor, subset=["ROI %", "ROI unân. %", f"ROI últ. {ULT} %"])
+            .format(precision=1), fixas=["Liga", "Mercado"])
         botao_excel(bt, "backtest")
 
 # ---------- HISTÓRICO DE PREVISÕES ----------
-with aba5:
+with sec5:
     h = conferir_hist(RES)
     if h.empty:
         st.info("Ainda não há previsões salvas.")
@@ -828,8 +862,8 @@ with aba5:
                "Prev. histórico", "Unânime", "Real", "Resultado"]].iloc[::-1]
         cr = {"ACERTOU": "background-color:#bbf7d0;color:#14532d;font-weight:600",
               "ERROU": "background-color:#fecaca;color:#7f1d1d;font-weight:600"}
-        st.dataframe(v.style.map(lambda x: cr.get(x, ""), subset=["Resultado"]),
-                     hide_index=True, use_container_width=True, height=600)
+        ver(v, v.style.map(lambda x: cr.get(x, ""), subset=["Resultado"]),
+            fixas=["Salvo em", "Liga", "Mercado"])
         botao_excel(v, "historico_previsoes")
 
 # ---------- RODAPÉ ----------
