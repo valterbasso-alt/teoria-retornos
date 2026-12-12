@@ -710,13 +710,13 @@ with sec0:
             if j.empty:
                 st.info("Os jogos dessas ligas ainda não foram publicados.")
             else:
-                res_s, gol_s, det, bat = {}, {}, {}, {}
+                ft_s, ut_s, gol_s, det, bat = {}, {}, {}, {}, {}
                 for _, cod, m, r in UNAN:
                     pode, _ = acao(m, r["prev"])
                     bate = r["prev"] == r["prev_geral"]
                     marca = " ✅" if bate else " ❌"
-                    (gol_s if m == M_OV else res_s).setdefault(cod, []).append(
-                        curto(m, r["prev"]) + marca)
+                    alvo_d = {M_JT: ft_s, M_UT: ut_s, M_OV: gol_s}[m]
+                    alvo_d.setdefault(cod, []).append(curto(m, r["prev"]) + marca)
                     det.setdefault(cod, []).append(f"{m}{' ✓' if bate else ''}: {pode or fmt(r['prev'])}")
                     bat.setdefault(cod, []).append(bate)
 
@@ -725,7 +725,8 @@ with sec0:
                     return "✅" if s == len(v) else ("❌" if s == 0 else f"✅ {s}/{len(v)}")
 
                 j["Liga"] = j["Div"].map(CODIGOS)
-                j["Resultado"] = j["Div"].map(lambda c: " · ".join(res_s.get(c, [])) or "—")
+                j["Resultado FT"] = j["Div"].map(lambda c: " · ".join(ft_s.get(c, [])) or "—")
+                j["Resultado 1º/2º"] = j["Div"].map(lambda c: " · ".join(ut_s.get(c, [])) or "—")
                 j["Gols"] = j["Div"].map(lambda c: " · ".join(gol_s.get(c, [])) or "—")
                 j["Histórico"] = j["Div"].map(f_hist)
                 j["Métodos"] = j["Div"].map(lambda c: len(bat[c]))
@@ -745,7 +746,8 @@ with sec0:
                     j = j[j["_ok"]]
                 j = j.sort_values(["Liga", "_ok", "data"], ascending=[True, False, True])
                 j["data"] = j["data"].dt.strftime("%d/%m/%Y")
-                cj = (["data", "Liga", "HomeTeam", "AwayTeam", "Resultado", "Gols", "Histórico", "Métodos"]
+                cj = (["data", "Liga", "HomeTeam", "AwayTeam",
+                       "Resultado FT", "Resultado 1º/2º", "Gols", "Histórico", "Métodos"]
                       + sum((GRUPOS[g] for g in GRUPOS if g in sel), []))
                 ok = j["_ok"].tolist()
                 jt = pt(j[cj]).reset_index(drop=True)
