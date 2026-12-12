@@ -185,13 +185,16 @@ def tabela(cab, linhas):   # linhas = [(classe ou faixa, [células])]
 def altura(n):   # altura do st.dataframe: até LINHAS linhas visíveis + cabeçalho fixo
     return 35 * (min(max(n, 1), LINHAS) + 1) + 3
 
-def ver(df, sty=None, fixas=FIXAS, index=False):
+def ver(df, sty=None, fixas=FIXAS, index=False, larg=None):
     """Tabela com altura fixa, cabeçalho fixo, colunas congeladas e odds 0,00."""
     sty = df.style if sty is None else sty
     oc = [c for c in ODDS_PT if c in df.columns]
     if oc:
         sty = sty.format(precision=2, decimal=",", na_rep="—", subset=oc)
     cfg = {c: st.column_config.Column(pinned=True) for c in fixas if c in df.columns}
+    for c, w in (larg or {}).items():
+        if c in df.columns:
+            cfg[c] = st.column_config.Column(width=w, pinned=c in fixas)
     st.dataframe(sty, hide_index=not index, use_container_width=True,
                  height=altura(len(df)), column_config=cfg)
 
@@ -753,7 +756,8 @@ with sec0:
                 jt = pt(j[cj]).reset_index(drop=True)
                 verde = "background-color:#bbf7d0;color:#14532d;font-weight:600"
                 sty = jt.style.apply(lambda l: [verde if ok[l.name] else ""] * len(l), axis=1)
-                ver(jt, sty)
+                                ver(jt, sty, larg={"Resultado FT": "medium", "Resultado 1º/2º": "medium",
+                                   "Gols": "medium", "Histórico": "small", "Métodos": "small"})
                 botao_excel(jt, "unanimes_jogos")
 
 # ---------- LIGA ----------
