@@ -13,6 +13,7 @@ JANELA = 101       # datas anteriores usadas na busca (101 + atual = 102)
 ULT = 20           # últimas rodadas unânimes usadas na taxa de acerto
 LINHAS = 10        # linhas visíveis por tabela (menor = barra de rolagem sempre visível)
 ARQ_HIST = "historico_previsoes.csv"
+K_OPCOES = [3, 4, 5]   # opções de comparações (vizinhos)
 
 # ================= CONFIGURAÇÃO =================
 def temporada(d):   # temporada vira em agosto
@@ -48,7 +49,7 @@ MARGEM, FATOR_1T = 0.06, 0.45
 
 M_UT, M_JT, M_OV = "Ganha um dos tempos", "Jogo todo", "Over 2,5"
 MERCADOS = [M_UT, M_JT, M_OV]
-CURTO = {M_UT: "1º/2º", M_JT: "FT", M_OV: "Gols"}   # nomes curtos (barra lateral)
+CURTO = {M_UT: "1º/2º", M_JT: "FT", M_OV: "Gols"}   # nomes curtos (resumo/desempenho)
 COR_MERC = {M_UT: "#8b5cf6", M_JT: "#3b82f6", M_OV: "#f59e0b"}   # cores da barra do resumo
 
 # ================= COLUNAS EM PORTUGUÊS =================
@@ -132,32 +133,44 @@ CSS = """
   display:flex; align-items:center; justify-content:center; font-size:14px;}
 [data-testid="stSidebar"] .stButton button:hover {border-color:var(--sb-acc); color:var(--sb-acc);}
 
-/* rótulo de seção */
-.sb-lbl {display:flex; justify-content:space-between; align-items:center; margin:20px 0 4px;
-  padding-left:8px; border-left:3px solid var(--sb-acc); font-size:11px; font-weight:700;
-  letter-spacing:.08em; text-transform:uppercase; color:var(--text); opacity:.85;}
+/* rótulo de seção: centralizado, mais alto e com espaço até a caixa */
+.sb-lbl {display:flex; justify-content:center; align-items:center; gap:6px;
+  margin:28px 0 12px; font-size:11px; font-weight:700; letter-spacing:.08em;
+  text-transform:uppercase; color:var(--text); opacity:.85; text-align:center;}
 .sb-val {color:var(--sb-acc); font-size:13px; letter-spacing:0;}
 
-/* grupos de botões (K e mercados): largura total, partes iguais */
+/* grupos de botões: largura total, partes iguais */
 [data-testid="stSidebar"] [data-testid="stButtonGroup"] {width:100%;}
 [data-testid="stSidebar"] [data-testid="stButtonGroup"] div:has(> button)
-  {display:flex !important; flex-wrap:nowrap !important; gap:4px !important; width:100%;}
+  {display:flex !important; flex-wrap:nowrap !important; gap:6px !important; width:100%;}
 [data-testid="stSidebar"] [data-testid="stButtonGroup"] button {flex:1 1 0; min-width:0 !important;
   height:32px; min-height:32px; padding:0 4px !important; border-radius:var(--sb-r) !important;
   border:1px solid var(--border) !important; background:var(--sb-card) !important;
   color:var(--muted) !important; font-size:13px; font-weight:600;}
 [data-testid="stSidebar"] [data-testid="stButtonGroup"] button:hover {border-color:var(--sb-acc) !important;}
-[data-testid="stSidebar"] [data-testid="stBaseButton-segmented_controlActive"]
-  {background:var(--sb-acc) !important; border-color:var(--sb-acc) !important; color:#fff !important;}
-[data-testid="stSidebar"] [data-testid="stBaseButton-pillsActive"]
-  {background:rgba(59,130,246,.15) !important; border-color:var(--sb-acc) !important; color:var(--text) !important;}
-[data-testid="stSidebar"] [data-testid="stBaseButton-pills"],
-[data-testid="stSidebar"] [data-testid="stBaseButton-pillsActive"] {height:36px; min-height:36px;}
 
-/* seletor de ligas */
-[data-testid="stSidebar"] [data-baseweb="select"] > div {min-height:36px !important;
+/* mercados: nome inteiro, mais espaço entre os botões, quebra de linha se precisar */
+[data-testid="stSidebar"] [data-testid="stButtonGroup"] div:has(> button[data-testid^="stBaseButton-pills"])
+  {flex-wrap:wrap !important; gap:8px !important;}
+[data-testid="stSidebar"] [data-testid="stBaseButton-pills"],
+[data-testid="stSidebar"] [data-testid="stBaseButton-pillsActive"]
+  {flex:1 1 auto !important; height:36px; min-height:36px; padding:0 12px !important; white-space:nowrap;}
+
+/* botão selecionado: fundo azul preenchido (comparações e mercados) */
+[data-testid="stSidebar"] [data-testid="stBaseButton-segmented_controlActive"],
+[data-testid="stSidebar"] [data-testid="stBaseButton-pillsActive"]
+  {background:var(--sb-acc) !important; border-color:var(--sb-acc) !important; color:#fff !important;}
+[data-testid="stSidebar"] [data-testid="stBaseButton-segmented_controlActive"] p,
+[data-testid="stSidebar"] [data-testid="stBaseButton-pillsActive"] p {color:#fff !important;}
+
+/* seletor de ligas: compacto, sem cortar os nomes */
+[data-testid="stSidebar"] [data-baseweb="select"] > div {min-height:36px !important; height:auto !important;
+  padding-top:2px; padding-bottom:2px;
   border-radius:var(--sb-r) !important; background:var(--sb-card) !important;
   border:1px solid var(--border) !important; font-size:13px;}
+[data-testid="stSidebar"] [data-baseweb="tag"] {margin:2px !important; max-width:100% !important;}
+[data-testid="stSidebar"] [data-baseweb="tag"] span {overflow:visible !important; text-overflow:clip !important;
+  white-space:normal !important;}
 
 /* cartões */
 .sb-card {background:var(--sb-card); border:1px solid var(--border); border-radius:var(--sb-r);
@@ -645,7 +658,7 @@ def sb_rotulo(txt, valor=""):
 def sb_card(html):
     st.markdown(f'<div class="sb-card">{html}</div>', unsafe_allow_html=True)
 
-# ---------- BARRA LATERAL: CABEÇALHO E MODELO ----------
+# ---------- BARRA LATERAL: CABEÇALHO E COMPARAÇÕES ----------
 if "tema_escuro" not in st.session_state:
     st.session_state.tema_escuro = True
 
@@ -665,11 +678,12 @@ with st.sidebar:
             atual.clear(); proximos.clear(); processar.clear()
             st.rerun()
 
-    k_mostra = st.session_state.get("k_viz") or st.session_state.get("k_ult", 3)
-    sb_rotulo("Vizinhos (K)", k_mostra)
-    K = st.segmented_control("K", list(range(3, 11)), default=3, key="k_viz",
+    if st.session_state.get("k_ult") not in K_OPCOES:
+        st.session_state.k_ult = 3
+    sb_rotulo("Comparações")
+    K = st.segmented_control("Comparações", K_OPCOES, default=3, key="k_viz",
                              label_visibility="collapsed")
-    K = K or st.session_state.get("k_ult", 3)   # se desmarcar, mantém o último
+    K = K or st.session_state.k_ult   # se desmarcar, mantém o último
     st.session_state.k_ult = K
 
 escuro = st.session_state.tema_escuro
@@ -739,8 +753,8 @@ UNAN.sort(key=lambda x: (x[3]["prev"] != x[3]["prev_geral"],
 # ---------- BARRA LATERAL: FILTROS ----------
 with st.sidebar:
     sb_rotulo("Mercados")
-    f_merc = st.pills("Métodos", MERCADOS, selection_mode="multi", default=MERCADOS,
-                      format_func=CURTO.get, label_visibility="collapsed", key="f_merc") or []
+    f_merc = st.pills("Mercados", MERCADOS, selection_mode="multi", default=MERCADOS,
+                      label_visibility="collapsed", key="f_merc") or []
     f_merc = [m for m in MERCADOS if m in f_merc]   # mantém a ordem padrão
 
     ordem_lg = list(CODIGOS.values())
@@ -793,7 +807,7 @@ with st.sidebar:
             des += (f'<div class="sb-perf"><div class="l"><span>{CURTO[m]}</span><b>—</b></div>'
                     f'<div class="bar"></div></div>')
 
-    sb_rotulo(f"Acerto · últ. {ULT}")
+    sb_rotulo(f"Acerto · últimos {ULT}")
     sb_card(des or '<span style="font-size:12px;opacity:.6">Nenhum mercado selecionado</span>')
 
     with st.popover("ⓘ  Legenda", use_container_width=True):
@@ -1088,3 +1102,4 @@ st.markdown(f'''<div class="rodape">Teoria dos Retornos · Dados: football-data.
 Temporadas {", ".join(TEMP_ANTIGAS)} + {TEMP_ATUAL} (atual) ·
 Odds "Ganha um dos tempos" estimadas (modelo de Poisson) · Uso analítico, não é recomendação de aposta.</div>''',
             unsafe_allow_html=True)
+
