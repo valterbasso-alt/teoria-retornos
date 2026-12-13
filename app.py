@@ -128,10 +128,11 @@ CSS = """
 .sb-brand {display:flex; flex-direction:column; line-height:1.15;}
 .sb-brand b {font-size:14px; font-weight:700; letter-spacing:-.01em; color:var(--text);}
 .sb-brand span {font-size:11px; color:var(--muted); margin-top:2px;}
-[data-testid="stSidebar"] .stButton button {width:30px; height:30px; min-height:30px; padding:0;
-  margin-left:auto; border-radius:var(--sb-r); border:1px solid var(--border); background:var(--sb-card);
-  display:flex; align-items:center; justify-content:center; font-size:14px;}
-[data-testid="stSidebar"] .stButton button:hover {border-color:var(--sb-acc); color:var(--sb-acc);}
+
+/* botões do cabeçalho (tema e atualizar) */
+.st-key-btn_tema button, .st-key-btn_atualizar button {width:30px !important; height:30px;
+  min-height:30px; padding:0 !important; margin-left:auto; border-radius:var(--sb-r);
+  border:1px solid var(--border); background:var(--sb-card); font-size:14px;}
 
 /* rótulo de seção: centralizado, mais alto e com espaço até a caixa */
 .sb-lbl {display:flex; justify-content:center; align-items:center; gap:6px;
@@ -139,29 +140,20 @@ CSS = """
   text-transform:uppercase; color:var(--text); opacity:.85; text-align:center;}
 .sb-val {color:var(--sb-acc); font-size:13px; letter-spacing:0;}
 
-/* grupos de botões: largura total, partes iguais */
-[data-testid="stSidebar"] [data-testid="stButtonGroup"] {width:100%;}
-[data-testid="stSidebar"] [data-testid="stButtonGroup"] div:has(> button)
-  {display:flex !important; flex-wrap:nowrap !important; gap:6px !important; width:100%;}
-[data-testid="stSidebar"] [data-testid="stButtonGroup"] button {flex:1 1 0; min-width:0 !important;
-  height:32px; min-height:32px; padding:0 4px !important; border-radius:var(--sb-r) !important;
+/* botões de opção (comparações e mercados) */
+[data-testid="stSidebar"] [class*="st-key-opt_"] button {width:100% !important; height:38px;
+  min-height:38px; padding:0 10px !important; border-radius:var(--sb-r) !important;
   border:1px solid var(--border) !important; background:var(--sb-card) !important;
-  color:var(--muted) !important; font-size:13px; font-weight:600;}
-[data-testid="stSidebar"] [data-testid="stButtonGroup"] button:hover {border-color:var(--sb-acc) !important;}
+  color:var(--muted) !important; font-size:13px; font-weight:600; white-space:nowrap;
+  display:flex; align-items:center; justify-content:center;}
+[data-testid="stSidebar"] [class*="st-key-opt_"] button:hover {border-color:var(--sb-acc) !important;
+  color:var(--text) !important;}
 
-/* mercados: nome inteiro, mais espaço entre os botões, quebra de linha se precisar */
-[data-testid="stSidebar"] [data-testid="stButtonGroup"] div:has(> button[data-testid^="stBaseButton-pills"])
-  {flex-wrap:wrap !important; gap:8px !important;}
-[data-testid="stSidebar"] [data-testid="stBaseButton-pills"],
-[data-testid="stSidebar"] [data-testid="stBaseButton-pillsActive"]
-  {flex:1 1 auto !important; height:36px; min-height:36px; padding:0 12px !important; white-space:nowrap;}
-
-/* botão selecionado: fundo azul preenchido (comparações e mercados) */
-[data-testid="stSidebar"] [data-testid="stBaseButton-segmented_controlActive"],
-[data-testid="stSidebar"] [data-testid="stBaseButton-pillsActive"]
+/* selecionado: fundo azul preenchido */
+[data-testid="stSidebar"] [class*="st-key-opt_"] [data-testid="stBaseButton-primary"]
   {background:var(--sb-acc) !important; border-color:var(--sb-acc) !important; color:#fff !important;}
-[data-testid="stSidebar"] [data-testid="stBaseButton-segmented_controlActive"] p,
-[data-testid="stSidebar"] [data-testid="stBaseButton-pillsActive"] p {color:#fff !important;}
+[data-testid="stSidebar"] [class*="st-key-opt_"] [data-testid="stBaseButton-primary"] p {color:#fff !important;}
+[data-testid="stSidebar"] [class*="st-key-opt_"] button p {font-size:13px; font-weight:600;}
 
 /* seletor de ligas: compacto, sem cortar os nomes */
 [data-testid="stSidebar"] [data-baseweb="select"] > div {min-height:36px !important; height:auto !important;
@@ -678,13 +670,17 @@ with st.sidebar:
             atual.clear(); proximos.clear(); processar.clear()
             st.rerun()
 
-    if st.session_state.get("k_ult") not in K_OPCOES:
-        st.session_state.k_ult = 3
+    def _set_k(v):
+        st.session_state.k_sel = v
+
+    st.session_state.setdefault("k_sel", 3)
     sb_rotulo("Comparações")
-    K = st.segmented_control("Comparações", K_OPCOES, default=3, key="k_viz",
-                             label_visibility="collapsed")
-    K = K or st.session_state.k_ult   # se desmarcar, mantém o último
-    st.session_state.k_ult = K
+    for col_k, v in zip(st.columns(len(K_OPCOES), gap="small"), K_OPCOES):
+        with col_k:
+            st.button(str(v), key=f"opt_k{v}", on_click=_set_k, args=(v,),
+                      type="primary" if st.session_state.k_sel == v else "secondary",
+                      use_container_width=True)
+    K = st.session_state.k_sel
 
 escuro = st.session_state.tema_escuro
 aplicar_tema("escuro" if escuro else "claro")
@@ -753,9 +749,17 @@ UNAN.sort(key=lambda x: (x[3]["prev"] != x[3]["prev_geral"],
 # ---------- BARRA LATERAL: FILTROS ----------
 with st.sidebar:
     sb_rotulo("Mercados")
-    f_merc = st.pills("Mercados", MERCADOS, selection_mode="multi", default=MERCADOS,
-                      label_visibility="collapsed", key="f_merc") or []
-    f_merc = [m for m in MERCADOS if m in f_merc]   # mantém a ordem padrão
+
+    def _tog_m(m):
+        s = st.session_state.m_sel
+        s.remove(m) if m in s else s.append(m)
+
+    st.session_state.setdefault("m_sel", list(MERCADOS))
+    for i, m in enumerate(MERCADOS):
+        st.button(m, key=f"opt_m{i}", on_click=_tog_m, args=(m,),
+                  type="primary" if m in st.session_state.m_sel else "secondary",
+                  use_container_width=True)
+    f_merc = [m for m in MERCADOS if m in st.session_state.m_sel]   # mantém a ordem padrão
 
     ordem_lg = list(CODIGOS.values())
     lig_un = sorted({CODIGOS[c] for _, c, _, _ in UNAN}, key=ordem_lg.index)
@@ -818,7 +822,6 @@ with st.sidebar:
                     '<span><b>1º/2º</b> um tempo</span><span>❌ Não bate</span>'
                     '<span><b>FT</b> jogo todo</span><span><b>Gols</b> Over 2,5</span>'
                     '</div>', unsafe_allow_html=True)
-
 # ---------- SEÇÕES RECOLHÍVEIS (uma embaixo da outra) ----------
 sec0 = st.expander(f"Unânimes ({len(UNAN)})", expanded=True)
 sec1 = st.expander("Liga", expanded=False)
@@ -1102,4 +1105,3 @@ st.markdown(f'''<div class="rodape">Teoria dos Retornos · Dados: football-data.
 Temporadas {", ".join(TEMP_ANTIGAS)} + {TEMP_ATUAL} (atual) ·
 Odds "Ganha um dos tempos" estimadas (modelo de Poisson) · Uso analítico, não é recomendação de aposta.</div>''',
             unsafe_allow_html=True)
-
