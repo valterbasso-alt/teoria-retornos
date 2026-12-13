@@ -43,6 +43,22 @@ PAIS = {"gb-eng": "Inglaterra", "gb-sct": "Escócia", "de": "Alemanha", "it": "I
         "pt": "Portugal", "tr": "Turquia", "gr": "Grécia"}
 
 CODIGOS = {c: f"{PAIS[i]} - {n}" for c, (i, n) in LIGAS.items()}
+
+# ================= FAVORITOS (agenda) =================
+FAVORITOS = {
+    "E0":  ["Arsenal", "Chelsea", "Liverpool", "Man City", "Man United", "Tottenham"],
+    "D1":  ["Bayern Munich", "Dortmund"],
+    "SP1": ["Real Madrid", "Barcelona", "Ath Madrid"],
+    "F1":  ["Paris SG", "Lyon", "Marseille"],
+    "I1":  ["Inter", "Milan", "Juventus", "Napoli", "Roma"],
+    "P1":  ["Benfica", "Porto", "Sp Lisbon"],
+    "N1":  ["Ajax", "PSV Eindhoven", "Feyenoord"],
+    "SC0": ["Celtic", "Rangers"],
+    "B1":  ["Club Brugge", "Anderlecht", "Genk"],
+    "T1":  ["Galatasaray", "Fenerbahce", "Besiktas", "Trabzonspor"],
+    "G1":  ["Olympiakos", "Panathinaikos", "AEK", "PAOK"],
+}
+
 URL = "https://www.football-data.co.uk/mmz4281/{t}/{c}.csv"
 URL_FIX = "https://www.football-data.co.uk/fixtures.csv"
 MARGEM, FATOR_1T = 0.06, 0.45
@@ -634,7 +650,6 @@ def conferir_hist(RES):
     h["Resultado"] = np.where(h["Real"] == "—", "Aguardando",
                               np.where(h["Real"] == h["Previsão"], "ACERTOU", "ERROU"))
     return h
-
 # ================= INTERFACE =================
 def mostrar_viz(v, K):
     v = v.head(K).copy()
@@ -822,6 +837,7 @@ with st.sidebar:
                     '<span><b>1º/2º</b> um tempo</span><span>❌ Não bate</span>'
                     '<span><b>FT</b> jogo todo</span><span><b>Gols</b> Over 2,5</span>'
                     '</div>', unsafe_allow_html=True)
+
 # ---------- SEÇÕES RECOLHÍVEIS (uma embaixo da outra) ----------
 sec0 = st.expander(f"Unânimes ({len(UNAN)})", expanded=True)
 sec1 = st.expander("Liga", expanded=False)
@@ -829,6 +845,7 @@ sec2 = st.expander("Todas as ligas", expanded=False)
 sec3 = st.expander("Próximos jogos", expanded=False)
 sec4 = st.expander("Backtest", expanded=False)
 sec5 = st.expander("Histórico de previsões", expanded=False)
+sec6 = st.expander("⭐ Favoritos", expanded=False)
 
 # ---------- UNÂNIMES ----------
 with sec0:
@@ -1099,6 +1116,49 @@ with sec5:
         ver(v, v.style.map(lambda x: cr.get(x, ""), subset=["Resultado"]),
             fixas=["Salvo em", "Liga", "Mercado"])
         botao_excel(v, "historico_previsoes")
+
+# ---------- FAVORITOS (agenda) ----------
+with sec6:
+    if fx.empty:
+        st.info("Não foi possível baixar os próximos jogos.")
+    else:
+        t = fx[fx["Div"].isin(FAVORITOS)].copy()
+        t = t[t["data"].dt.normalize() >= HOJE]
+        fav = t["Div"].map(FAVORITOS)
+        t["cf"] = [h in f for h, f in zip(t["HomeTeam"], fav)]
+        t["vf"] = [a in f for a, f in zip(t["AwayTeam"], fav)]
+        t = t[t["cf"] | t["vf"]].copy()
+        t["cl"] = t["cf"] & t["vf"]
+        t["hora"] = t["Time"].fillna("") if "Time" in t.columns else ""
+
+        if t.empty:
+            st.info("Nenhum jogo dos favoritos nos próximos dias.")
+        else:
+            ordem_cod = list(CODIGOS)
+            opc = sorted(t["Div"].unique(), key=ordem_cod.index)
+            c1, c2 = st.columns([3, 1])
+            with c1:
+                lg = st.multiselect("Ligas", opc, format_func=CODIGOS.get,
+                                    placeholder="Todas as ligas", key="fav_ligas")
+            with c2:
+                so_cl = st.toggle("Só clássicos ⭐", key="fav_cl")
+            if lg:
+                t = t[t["Div"].isin(lg)]
+            if so_cl:
+                t = t[t["cl"]]
+
+            t = t.sort_values(["data", "hora"])
+            st.caption(f"{len(t)} jogos · {int(t['cl'].sum())} clássicos · "
+                       "favorito em **negrito** · linha verde = clássico")
+
+            o = lambda v: f"{v:.2f}".replace(".", ",") if pd.notna(v) else "—"
+            b = lambda n, f: f"<b>{n}</b>" if f else n
+            linhas = [("hl" if r.cl else i % 2,
+                       ["⭐" if r.cl else "", f"{r.data:%d/%m}", r.hora, celula_liga(r.Div),
+                        b(r.HomeTeam, r.cf), b(r.AwayTeam, r.vf), o(r.OH), o(r.OD), o(r.OA)])
+                      for i, r in enumerate(t.itertuples())]
+            tabela(["", "Data", "Hora", "Liga", "Mandante", "Visitante",
+                    "Odd Casa", "Odd Empate", "Odd Visit."], linhas)
 
 # ---------- RODAPÉ ----------
 st.markdown(f'''<div class="rodape">Teoria dos Retornos · Dados: football-data.co.uk ·
