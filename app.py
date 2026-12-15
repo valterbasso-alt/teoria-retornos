@@ -4,6 +4,7 @@ import os
 
 import numpy as np, pandas as pd, streamlit as st
 from numpy.lib.stride_tricks import sliding_window_view as swv
+from estrategia_favoritos import render as render_fav
 
 st.set_page_config(page_title="Teoria dos Retornos", layout="wide",
                    initial_sidebar_state="expanded")
@@ -846,6 +847,7 @@ sec3 = st.expander("Próximos jogos", expanded=False)
 sec4 = st.expander("Backtest", expanded=False)
 sec5 = st.expander("Histórico de previsões", expanded=False)
 sec6 = st.expander("⭐ Favoritos", expanded=False)
+sec7 = st.expander("📊 Estratégia favoritos 1º/2º", expanded=False)
 
 # ---------- UNÂNIMES ----------
 with sec0:
@@ -1161,6 +1163,10 @@ with sec6:
                     "Odd Casa", "Odd Empate", "Odd Visit."], linhas)
 
 # ---------- RODAPÉ ----------
+with sec7:
+    render_fav(lambda c: pd.concat([antigas_seguro(c, TEMP_ANTIGAS), atual(c, TEMP_ATUAL)],
+                                   ignore_index=True), CODIGOS)
+
 st.markdown(f'''<div class="rodape">Teoria dos Retornos · Dados: football-data.co.uk ·
 Temporadas {", ".join(TEMP_ANTIGAS)} + {TEMP_ATUAL} (atual) ·
 Odds "Ganha um dos tempos" estimadas (modelo de Poisson) · Uso analítico, não é recomendação de aposta.</div>''',
