@@ -840,14 +840,17 @@ with st.sidebar:
                     '</div>', unsafe_allow_html=True)
 
 # ---------- SEÇÕES RECOLHÍVEIS (uma embaixo da outra) ----------
-sec0 = st.expander(f"Unânimes ({len(UNAN)})", expanded=True)
-sec1 = st.expander("Liga", expanded=False)
-sec2 = st.expander("Todas as ligas", expanded=False)
-sec3 = st.expander("Próximos jogos", expanded=False)
-sec4 = st.expander("Backtest", expanded=False)
-sec5 = st.expander("Histórico de previsões", expanded=False)
-sec6 = st.expander("⭐ Favoritos", expanded=False)
-sec7 = st.expander("📊 Estratégia favoritos 1º/2º", expanded=False)
+aba_tr, aba_est = st.tabs(["📈 Teoria dos Retornos", "📊 Estratégias"])
+with aba_tr:
+    sec0 = st.expander(f"Unânimes ({len(UNAN)})", expanded=True)
+    sec1 = st.expander("Liga", expanded=False)
+    sec2 = st.expander("Todas as ligas", expanded=False)
+    sec3 = st.expander("Próximos jogos", expanded=False)
+    sec4 = st.expander("Backtest", expanded=False)
+    sec5 = st.expander("Histórico de previsões", expanded=False)
+    sec6 = st.expander("⭐ Favoritos", expanded=False)
+with aba_est:
+    sec7 = st.container()
 
 # ---------- UNÂNIMES ----------
 with sec0:
