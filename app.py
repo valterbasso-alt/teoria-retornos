@@ -1168,6 +1168,8 @@ with sec6:
 
 # ---------- RODAPÉ ----------
 with sec7:
+    estrategia_times.render_proximos(fx, CODIGOS)
+    st.divider()
     carregar_jogos = lambda c: pd.concat([antigas_seguro(c, TEMP_ANTIGAS), atual(c, TEMP_ATUAL)],
                                          ignore_index=True)
     render_fav(carregar_jogos, CODIGOS)
