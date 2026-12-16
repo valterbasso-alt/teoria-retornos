@@ -109,3 +109,6 @@ def render(carregar, codigos, fx, hoje, odds_fn):
     st.dataframe(j.style.map(lambda x: cr.get(x, ""), subset=["Resultado"])
                  .format({"Odd fav.": "{:.2f}", "Odd 1º/2º": "{:.2f}", "Lucro": "{:+.2f}"}),
                  hide_index=True, use_container_width=True, height=400)
+
+
+
