@@ -1,6 +1,7 @@
 import io
 import math
 import os
+import estrategia_times
 
 import numpy as np, pandas as pd, streamlit as st
 from numpy.lib.stride_tricks import sliding_window_view as swv
