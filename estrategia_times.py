@@ -41,7 +41,7 @@ def render(carregar, codigos, fx, hoje, odds_fn):
     st.caption("Aposta no **favorito** (menor odd 1X2) para **ganhar o 1º ou o 2º tempo**. "
                "Odds pelo Poisson calibrado por liga · green = odd × 0,95 − 1 · red = −1.")
     c1, c2, c3 = st.columns([2, 3, 2])
-        odd_max = c1.slider("Odd máxima do favorito", 1.10, 2.15, 2.00, 0.05, key="ef_odd")
+odd_max = c1.slider("Odd máxima do favorito", 1.10, 2.15, 2.00, 0.05, key="ef_odd")
     ligas_sel = c2.multiselect("Ligas", list(codigos), format_func=codigos.get,
                                placeholder="Todas as ligas", key="ef_ligas")
     com_aviso = c3.toggle("Incluir ⚠️ amostra insuficiente", key="ef_amostra")
