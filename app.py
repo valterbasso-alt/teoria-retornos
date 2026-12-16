@@ -353,7 +353,7 @@ def total_gols(p_over):
         lo, hi = (mid, hi) if 1 - pois(mid)[:3].sum() < p_over else (lo, mid)
     return (lo + hi) / 2
 
-def odds_um_tempo(oh, od, oa, oo, ou):
+def odds_um_tempo(oh, od, oa, oo, ou, f1=FATOR_1T):
     try:
         inv = np.array([1 / oh, 1 / od, 1 / oa]); ph, _, pa = inv / inv.sum()
         T = total_gols((1 / oo) / (1 / oo + 1 / ou)) if pd.notna(oo) and pd.notna(ou) else 2.6
@@ -362,8 +362,8 @@ def odds_um_tempo(oh, od, oa, oo, ou):
             s = (lo + hi) / 2; h, a = p_vit(T * s, T * (1 - s))
             lo, hi = (s, hi) if h - a < ph - pa else (lo, s)
         lh, la = T * s, T * (1 - s)
-        h1, a1 = p_vit(lh * FATOR_1T, la * FATOR_1T)
-        h2, a2 = p_vit(lh * (1 - FATOR_1T), la * (1 - FATOR_1T))
+        h1, a1 = p_vit(lh * f1, la * f1)
+        h2, a2 = p_vit(lh * (1 - f1), la * (1 - f1))
         pc, pv = 1 - (1 - h1) * (1 - h2), 1 - (1 - a1) * (1 - a2)
         return round(1 / (pc * (1 + MARGEM)), 2), round(1 / (pv * (1 + MARGEM)), 2)
     except Exception:
