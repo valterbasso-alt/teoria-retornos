@@ -1168,8 +1168,11 @@ with sec6:
 
 # ---------- RODAPÉ ----------
 with sec7:
-    render_fav(lambda c: pd.concat([antigas_seguro(c, TEMP_ANTIGAS), atual(c, TEMP_ATUAL)],
-                                   ignore_index=True), CODIGOS)
+    carregar_jogos = lambda c: pd.concat([antigas_seguro(c, TEMP_ANTIGAS), atual(c, TEMP_ATUAL)],
+                                         ignore_index=True)
+    render_fav(carregar_jogos, CODIGOS)
+    st.divider()
+    estrategia_times.render(carregar_jogos, CODIGOS)
 
 st.markdown(f'''<div class="rodape">Teoria dos Retornos · Dados: football-data.co.uk ·
 Temporadas {", ".join(TEMP_ANTIGAS)} + {TEMP_ATUAL} (atual) ·
