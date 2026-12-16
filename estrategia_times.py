@@ -111,35 +111,20 @@ def render(carregar, codigos):
         st.dataframe(j.style.map(lambda x: cr.get(x, ""), subset=["Resultado"])
                      .format({"Odd 1X2": "{:.2f}", "Odd 1º/2º": "{:.2f}", "Lucro": "{:+.0f}"}),
                      hide_index=True, use_container_width=True, height=350)
-        def render_proximos(df_proximos, odd_max=2.0):
+
+
+def _achar(df, opcoes):
+    """Devolve o primeiro nome de coluna que existir no df."""
+    return next((c for c in opcoes if c in df.columns), None)
+
+
+def render_proximos(fx, codigos, odd_max=2.0):
     """Lista os próximos jogos em que o favorito tem odd <= odd_max."""
     st.subheader("🎯 Próximos jogos que se encaixam")
     st.caption(f"Critério: odd do favorito ≤ {odd_max:.2f}")
 
-    if df_proximos is None or len(df_proximos) == 0:
-        st.info("Nenhum próximo jogo no banco de dados.")
+    if fx is None or fx.empty:
+        st.info("Nenhum jogo futuro no banco de dados.")
         return
 
-    # Usa a ordem das colunas da tabela "Próximos jogos":
-    # Data, Liga, Mandante, Visitante, Odd Casa, Odd Empate, Odd Fora
-    d = df_proximos.iloc[:, :7].copy()
-    d.columns = ["Data", "Liga", "Mandante", "Visitante", "OddCasa", "OddEmpate", "OddFora"]
-    for c in ["OddCasa", "OddEmpate", "OddFora"]:
-        d[c] = pd.to_numeric(d[c].astype(str).str.replace(",", "."), errors="coerce")
-
-    casa_fav = d["OddCasa"] <= d["OddFora"]
-    d["Favorito"] = d["Mandante"].where(casa_fav, d["Visitante"])
-    d["Odd favorito"] = d["OddCasa"].where(casa_fav, d["OddFora"])
-    d["Joga em"] = casa_fav.map({True: "Casa", False: "Fora"})
-
-    sel = d[d["Odd favorito"] <= odd_max]
-    if sel.empty:
-        st.info("Nenhum jogo se encaixa no critério.")
-        return
-
-    st.dataframe(
-        sel[["Data", "Liga", "Mandante", "Visitante", "Favorito", "Joga em", "Odd favorito"]]
-        .sort_values("Data"),
-        hide_index=True, use_container_width=True,
-    )
-
+    col_oc = _achar(fx, ["OH", "AvgH", "B365H",
