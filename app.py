@@ -436,6 +436,20 @@ def proximos():
     d = baixar(URL_FIX)
     return preparar(d[d["Div"].isin(CODIGOS)]) if "Div" in d.columns else pd.DataFrame()
 
+    return preparar(d[d["Div"].isin(CODIGOS)]) if "Div" in d.columns else pd.DataFrame()
+
+@st.cache_data(ttl=6 * 3600, show_spinner=False)
+def hist_estrategia(cod, temps, temp_atual):
+    h = pd.concat([antigas_seguro(cod, temps), atual(cod, temp_atual)], ignore_index=True)
+    if h.empty or "FTHG" not in h.columns:
+        return pd.DataFrame(), FATOR_1T
+    g = h[["HTHG", "HTAG", "FTHG", "FTAG"]].dropna()
+    ft = (g.FTHG + g.FTAG).sum()
+    f1 = float((g.HTHG + g.HTAG).sum() / ft) if ft else FATOR_1T
+    od = [odds_um_tempo(*v, f1=f1) for v in zip(h.OH, h.OD, h.OA, h.OO, h.OU)]
+    h["Odd Casa UT"] = [o[0] for o in od]; h["Odd Vis UT"] = [o[1] for o in od]
+    return h, f1
+  
 # ================= MODELO (vetorizado) =================
 def _jan(x, n):
     return swv(x, n) if len(x) >= n else None
