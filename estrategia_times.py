@@ -127,4 +127,33 @@ def render_proximos(fx, codigos, odd_max=2.0):
         st.info("Nenhum jogo futuro no banco de dados.")
         return
 
-    col_oc = _achar(fx, ["OH", "AvgH", "B365H",
+    col_oc = _achar(fx, ["OH", "AvgH", "B365H", "PSH"])
+    col_of = _achar(fx, ["OA", "AvgA", "B365A", "PSA"])
+    if None in (col_oc, col_of) or not {"HomeTeam", "AwayTeam"}.issubset(fx.columns):
+        st.error("Não achei as colunas de times/odds. Colunas disponíveis:")
+        st.write(list(fx.columns))
+        return
+
+    d = fx.copy()
+    oc = pd.to_numeric(d[col_oc], errors="coerce")
+    of = pd.to_numeric(d[col_of], errors="coerce")
+    casa_fav = oc <= of
+
+    d["Liga"] = d["Div"].map(codigos)
+    d["Favorito"] = d["HomeTeam"].where(casa_fav, d["AwayTeam"])
+    d["Joga em"] = np.where(casa_fav, "Casa", "Fora")
+    d["Odd favorito"] = oc.where(casa_fav, of)
+    d["Data"] = pd.to_datetime(d["data"]).dt.strftime("%d/%m/%Y")
+
+    sel = d[d["Odd favorito"] <= odd_max].sort_values("data")
+    if sel.empty:
+        st.info("Nenhum jogo se encaixa no critério.")
+        return
+
+    sel = sel.rename(columns={"HomeTeam": "Mandante", "AwayTeam": "Visitante"})
+    st.dataframe(
+        sel[["Data", "Liga", "Mandante", "Visitante", "Favorito", "Joga em", "Odd favorito"]]
+        .style.format({"Odd favorito": "{:.2f}"}),
+        hide_index=True, use_container_width=True,
+    )
+
