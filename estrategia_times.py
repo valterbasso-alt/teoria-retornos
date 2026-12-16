@@ -1,159 +1,111 @@
 import numpy as np, pandas as pd, streamlit as st
 
-DESCONTO, F1, F2, STAKE = 0.95, 0.62, 0.68, 100
-LADOS = {"Casa": ("OH", "HomeTeam"), "Visit.": ("OA", "AwayTeam")}
+DESC, MIN_J, D_FAV, D_ZEB = 0.95, 10, 0.15, 0.10
+LADO = {"Casa":   ("HomeTeam", "OH", "OA", "HTHG", "HTAG", "FTHG", "FTAG", "Odd Casa UT"),
+        "Visit.": ("AwayTeam", "OA", "OH", "HTAG", "HTHG", "FTAG", "FTHG", "Odd Vis UT")}
+FMT = {"Odd fav.": "{:.2f}", "Odd zebra": "{:.2f}", "Odd 1º/2º": "{:.2f}", "Acerto %": "{:.1f}",
+       "Lucro (u)": "{:+.2f}", "ROI %": "{:+.1f}", "% gols 1º T": "{:.1f}"}
 
 
-def calcular(df):
-    """Odd por fatores fixos + green 'ganha um dos tempos' + lucro com 5%."""
-    need = ["OH", "OD", "OA", "HTHG", "HTAG", "FTHG", "FTAG"]
-    if df.empty or not set(need).issubset(df.columns):
-        return pd.DataFrame()
-    d = df.dropna(subset=need).copy()
-    inv = 1 / d[["OH", "OD", "OA"]]
-    juice = inv.sum(axis=1)
-    h2, a2 = d.FTHG - d.HTHG, d.FTAG - d.HTAG
-    green = {"Casa": (d.HTHG > d.HTAG) | (h2 > a2),
-             "Visit.": (d.HTAG > d.HTHG) | (a2 > h2)}
-    for lado, (oc, _) in LADOS.items():
-        real = inv[oc] / juice
-        p1, p2 = real * F1, real * F2
-        d[f"Odd {lado}"] = 1 / (p1 + p2 - p1 * p2)
-        d[f"Green {lado}"] = green[lado]
-        d[f"Lucro {lado}"] = np.where(green[lado],
-                                      STAKE * (d[f"Odd {lado}"] * DESCONTO - 1), -STAKE)
-    return d
+def _jogos(h, lado):
+    """Aposta no time do lado informado para ganhar o 1º ou o 2º tempo (green × 0,95)."""
+    t, of, oz, gh, zh, gf, zf, ou = LADO[lado]
+    d = h.dropna(subset=[gh, zh, gf, zf, ou])
+    green = (d[gh] > d[zh]) | ((d[gf] - d[gh]) > (d[zf] - d[zh]))
+    return pd.DataFrame({"data": d["data"], "Mandante": d["HomeTeam"], "Visitante": d["AwayTeam"],
+                         "Favorito": d[t], "Lado": lado, "Odd fav.": d[of], "Odd zebra": d[oz],
+                         "Odd 1º/2º": d[ou], "Green": green,
+                         "Lucro": np.where(green, d[ou] * DESC - 1, -1.0)})
 
 
-def relatorio(d, liga, min_jogos):
-    partes = []
-    for lado, (_, tc) in LADOS.items():
-        g = d.groupby(tc).agg(Jogos=(f"Lucro {lado}", "size"),
-                              Greens=(f"Green {lado}", "sum"),
-                              Lucro=(f"Lucro {lado}", "sum"),
-                              **{"Odd média": (f"Odd {lado}", "mean")}).reset_index()
-        partes.append(g.rename(columns={tc: "Time"}).assign(Lado=lado, Liga=liga))
-    r = pd.concat(partes, ignore_index=True)
-    r["Acerto %"] = 100 * r.Greens / r.Jogos
-    r["ROI %"] = 100 * r.Lucro / (STAKE * r.Jogos)
-    r["Status"] = np.select([r.Jogos < min_jogos, r.Lucro > 0],
-                            ["⚠️ Amostra insuficiente", "✔️ Lucrativo"], "❌ Não lucrativo")
-    return r
+def _resumo(d):
+    n = len(d)
+    if not n:
+        return {"Jogos": 0, "Acerto %": np.nan, "Lucro (u)": 0.0, "ROI %": np.nan}
+    lu = float(d["Lucro"].sum())
+    return {"Jogos": n, "Acerto %": 100 * d["Green"].mean(), "Lucro (u)": lu, "ROI %": 100 * lu / n}
 
 
-def render(carregar, codigos):
-    st.caption(f"Estratégia **Ganha um dos tempos** por time · odd = fatores {F1}/{F2} · "
-               f"desconto de {100 - DESCONTO * 100:.0f}% · stake {STAKE}.")
-    c1, c2, c3, c4 = st.columns([3, 1, 1, 1])
-    with c1:
-        sel = st.multiselect("Ligas", list(codigos), format_func=codigos.get,
-                             placeholder="Todas as ligas", key="es_ligas")
-    with c2:
-        lado = st.selectbox("Lado", ["Ambos", "Casa", "Visit."], key="es_lado")
-    with c3:
-        min_j = st.number_input("Mín. jogos", 1, 100, 10, key="es_min")
-    with c4:
-        so_lucro = st.toggle("Só lucrativos", key="es_lucro")
+def filtro2(h, time, lado, odd_fav, odd_zeb):
+    """Mesma liga, mesmo mando e só jogos do próprio favorito dentro das faixas de odd."""
+    d = _jogos(h[h[LADO[lado][0]] == time], lado)
+    d = d[d["Odd fav."].between(odd_fav - D_FAV, odd_fav + D_FAV)
+          & d["Odd zebra"].between(odd_zeb * (1 - D_ZEB), odd_zeb * (1 + D_ZEB))]
+    r = _resumo(d)
+    r["Status"] = ("⚠️ Amostra insuficiente" if r["Jogos"] < MIN_J
+                   else "✔️ Lucrativo" if r["Lucro (u)"] > 0 else "❌ Não lucrativo")
+    return {"Jogos na faixa": r.pop("Jogos"), **r}
 
-    tabs, jogos = [], {}
-    for cod in sel or list(codigos):
+
+def render(carregar, codigos, fx, hoje, odds_fn):
+    st.caption("Aposta no **favorito** (menor odd 1X2) para **ganhar o 1º ou o 2º tempo**. "
+               "Odds pelo Poisson calibrado por liga · green = odd × 0,95 − 1 · red = −1.")
+    c1, c2, c3 = st.columns([2, 3, 2])
+    odd_max = c1.slider("Odd máxima do favorito", 1.10, 3.00, 1.80, 0.05, key="ef_odd")
+    ligas_sel = c2.multiselect("Ligas", list(codigos), format_func=codigos.get,
+                               placeholder="Todas as ligas", key="ef_ligas")
+    com_aviso = c3.toggle("Incluir ⚠️ amostra insuficiente", key="ef_amostra")
+
+    prox, hist_ap, por_liga = [], [], []
+    for cod in ligas_sel or list(codigos):
         try:
-            d = calcular(carregar(cod))
+            h, f1 = carregar(cod)
         except Exception:
             continue
-        if not d.empty:
-            jogos[cod] = d
-            tabs.append(relatorio(d, codigos[cod], min_j))
-    if not tabs:
-        st.info("Sem dados para esses filtros.")
-        return
+        if h.empty:
+            continue
+        casa = h["OH"] <= h["OA"]
+        ap = pd.concat([_jogos(h[casa], "Casa"), _jogos(h[~casa], "Visit.")])
+        ap = ap[ap["Odd fav."] <= odd_max].assign(Liga=codigos[cod])
+        if not ap.empty:
+            hist_ap.append(ap)
+            por_liga.append({"Liga": codigos[cod], "% gols 1º T": 100 * f1, **_resumo(ap)})
 
-    r = pd.concat(tabs, ignore_index=True)
-    if lado != "Ambos":
-        r = r[r.Lado == lado]
-    if so_lucro:
-        r = r[r.Status == "✔️ Lucrativo"]
-    r = r.sort_values("Lucro", ascending=False)
+        if fx.empty:
+            continue
+        for r in fx[(fx["Div"] == cod) & (fx["data"].dt.normalize() >= hoje)].itertuples():
+            lado = "Casa" if r.OH <= r.OA else "Visit."
+            of, oz = (r.OH, r.OA) if lado == "Casa" else (r.OA, r.OH)
+            if of > odd_max:   # filtro 1: ótica do favorito
+                continue
+            time = r.HomeTeam if lado == "Casa" else r.AwayTeam
+            uc, uv = odds_fn(r.OH, r.OD, r.OA, r.OO, r.OU, f1=f1)
+            prox.append({"_d": r.data, "Data": f"{r.data:%d/%m/%Y}", "Liga": codigos[cod],
+                         "Mandante": r.HomeTeam, "Visitante": r.AwayTeam, "Favorito": time,
+                         "Lado": lado, "Odd fav.": of, "Odd zebra": oz,
+                         "Odd 1º/2º": uc if lado == "Casa" else uv,
+                         **filtro2(h, time, lado, of, oz)})   # filtro 2
 
-    k = st.columns(4)
-    k[0].metric("Times/lados", len(r))
-    k[1].metric("Lucrativos", int((r.Status == "✔️ Lucrativo").sum()))
-    k[2].metric("Lucro total", f"{r.Lucro.sum():+,.0f}".replace(",", "."))
-    k[3].metric("ROI geral", f"{100 * r.Lucro.sum() / (STAKE * r.Jogos.sum()):+.1f}%"
-                if r.Jogos.sum() else "—")
-
-    cols = ["Liga", "Time", "Lado", "Jogos", "Greens", "Acerto %",
-            "Odd média", "Lucro", "ROI %", "Status"]
-    pinta = lambda v: f"color:{'#16a34a' if v >= 0 else '#dc2626'}" if pd.notna(v) else ""
-    st.dataframe(r[cols].style.map(pinta, subset=["Lucro", "ROI %"])
-                 .format({"Acerto %": "{:.1f}", "Odd média": "{:.2f}",
-                          "Lucro": "{:+.0f}", "ROI %": "{:+.1f}"}),
-                 hide_index=True, use_container_width=True, height=420)
-
-    # detalhe jogo a jogo de um time
-    if not r.empty:
-        op = (r.Liga + " · " + r.Time + " · " + r.Lado).tolist()
-        esc = st.selectbox("Ver jogos de", op, key="es_det")
-        lg, tm, ld = esc.split(" · ")
-        cod = next(c for c, n in codigos.items() if n == lg)
-        oc, tc = LADOS[ld]
-        j = jogos[cod][jogos[cod][tc] == tm].sort_values("data", ascending=False)
-        j = j.assign(Data=j.data.dt.strftime("%d/%m/%Y"),
-                     Resultado=np.where(j[f"Green {ld}"], "GREEN", "RED"),
-                     HT=j.HTHG.astype(int).astype(str) + "x" + j.HTAG.astype(int).astype(str),
-                     FT=j.FTHG.astype(int).astype(str) + "x" + j.FTAG.astype(int).astype(str))
-        j = j[["Data", "HomeTeam", "AwayTeam", "HT", "FT", oc, f"Odd {ld}",
-               "Resultado", f"Lucro {ld}"]].rename(columns={
-            "HomeTeam": "Mandante", "AwayTeam": "Visitante", oc: "Odd 1X2",
-            f"Odd {ld}": "Odd 1º/2º", f"Lucro {ld}": "Lucro"})
-        cr = {"GREEN": "background-color:#bbf7d0;color:#14532d;font-weight:600",
-              "RED": "background-color:#fecaca;color:#7f1d1d;font-weight:600"}
-        st.dataframe(j.style.map(lambda x: cr.get(x, ""), subset=["Resultado"])
-                     .format({"Odd 1X2": "{:.2f}", "Odd 1º/2º": "{:.2f}", "Lucro": "{:+.0f}"}),
-                     hide_index=True, use_container_width=True, height=350)
-
-
-def _achar(df, opcoes):
-    """Devolve o primeiro nome de coluna que existir no df."""
-    return next((c for c in opcoes if c in df.columns), None)
-
-
-def render_proximos(fx, codigos, odd_max=2.0):
-    """Lista os próximos jogos em que o favorito tem odd <= odd_max."""
+    # ---------- VISÍVEL ----------
     st.subheader("🎯 Próximos jogos que se encaixam")
-    st.caption(f"Critério: odd do favorito ≤ {odd_max:.2f}")
+    pj = pd.DataFrame(prox)
+    ok = ["✔️ Lucrativo"] + (["⚠️ Amostra insuficiente"] if com_aviso else [])
+    pj = pj[pj["Status"].isin(ok)].sort_values("_d").drop(columns="_d") if not pj.empty else pj
+    if pj.empty:
+        st.info("Nenhum próximo jogo passou nos filtros.")
+    else:
+        st.dataframe(pj.style.format(FMT, na_rep="—"), hide_index=True, use_container_width=True)
 
-    if fx is None or fx.empty:
-        st.info("Nenhum jogo futuro no banco de dados.")
+    # ---------- ESCONDIDO (expander dentro de expander não é permitido → toggle) ----------
+    if not hist_ap or not st.toggle("Mostrar resumo e histórico", key="ef_mais"):
         return
+    g = _resumo(pd.concat(hist_ap))
+    k = st.columns(4)
+    k[0].metric("Jogos", g["Jogos"]); k[1].metric("Acerto", f"{g['Acerto %']:.1f}%")
+    k[2].metric("Lucro (u)", f"{g['Lucro (u)']:+.2f}"); k[3].metric("ROI", f"{g['ROI %']:+.1f}%")
 
-    col_oc = _achar(fx, ["OH", "AvgH", "B365H", "PSH"])
-    col_of = _achar(fx, ["OA", "AvgA", "B365A", "PSA"])
-    if None in (col_oc, col_of) or not {"HomeTeam", "AwayTeam"}.issubset(fx.columns):
-        st.error("Não achei as colunas de times/odds. Colunas disponíveis:")
-        st.write(list(fx.columns))
-        return
+    st.subheader("Por liga")
+    tb = pd.DataFrame(por_liga).sort_values("ROI %", ascending=False)
+    st.dataframe(tb.style.format(FMT, na_rep="—"), hide_index=True, use_container_width=True)
 
-    d = fx.copy()
-    oc = pd.to_numeric(d[col_oc], errors="coerce")
-    of = pd.to_numeric(d[col_of], errors="coerce")
-    casa_fav = oc <= of
-
-    d["Liga"] = d["Div"].map(codigos)
-    d["Favorito"] = d["HomeTeam"].where(casa_fav, d["AwayTeam"])
-    d["Joga em"] = np.where(casa_fav, "Casa", "Fora")
-    d["Odd favorito"] = oc.where(casa_fav, of)
-    d["Data"] = pd.to_datetime(d["data"]).dt.strftime("%d/%m/%Y")
-
-    sel = d[d["Odd favorito"] <= odd_max].sort_values("data")
-    if sel.empty:
-        st.info("Nenhum jogo se encaixa no critério.")
-        return
-
-    sel = sel.rename(columns={"HomeTeam": "Mandante", "AwayTeam": "Visitante"})
-    st.dataframe(
-        sel[["Data", "Liga", "Mandante", "Visitante", "Favorito", "Joga em", "Odd favorito"]]
-        .style.format({"Odd favorito": "{:.2f}"}),
-        hide_index=True, use_container_width=True,
-    )
-
+    st.subheader("Jogos")
+    j = pd.concat(hist_ap).sort_values("data", ascending=False)
+    j["Data"] = j["data"].dt.strftime("%d/%m/%Y")
+    j["Resultado"] = np.where(j["Green"], "GREEN", "RED")
+    j = j[["Data", "Liga", "Mandante", "Visitante", "Favorito", "Lado",
+           "Odd fav.", "Odd 1º/2º", "Resultado", "Lucro"]]
+    cr = {"GREEN": "background-color:#bbf7d0;color:#14532d;font-weight:600",
+          "RED": "background-color:#fecaca;color:#7f1d1d;font-weight:600"}
+    st.dataframe(j.style.map(lambda x: cr.get(x, ""), subset=["Resultado"])
+                 .format({"Odd fav.": "{:.2f}", "Odd 1º/2º": "{:.2f}", "Lucro": "{:+.2f}"}),
+                 hide_index=True, use_container_width=True, height=400)
