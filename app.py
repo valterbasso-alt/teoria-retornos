@@ -1185,7 +1185,7 @@ with sec7:
     carregar_jogos = lambda c: pd.concat(
         [antigas_seguro(c, TEMP_ANTIGAS), atual(c, TEMP_ATUAL)],
         ignore_index=True)
-    estrategia_times.render(carregar_jogos, CODIGOS)
+    estrategia_times.render(carregar_jogos, CODIGOS, fx, HOJE, odds_um_tempo)
 
 st.markdown(f'''<div class="rodape">Teoria dos Retornos · Dados: football-data.co.uk ·
 Temporadas {", ".join(TEMP_ANTIGAS)} + {TEMP_ATUAL} (atual) ·
