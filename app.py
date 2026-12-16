@@ -1185,7 +1185,8 @@ with sec7:
     carregar_jogos = lambda c: pd.concat(
         [antigas_seguro(c, TEMP_ANTIGAS), atual(c, TEMP_ATUAL)],
         ignore_index=True)
-  st.write(fx.head(), HOJE)
+    st.write("Próximos jogos:", len(fx))
+    st.write(fx.head(), HOJE)
     estrategia_times.render(carregar_jogos, CODIGOS, fx, HOJE, odds_um_tempo)
 
 st.markdown(f'''<div class="rodape">Teoria dos Retornos · Dados: football-data.co.uk ·
