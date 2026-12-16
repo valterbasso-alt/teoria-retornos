@@ -1184,8 +1184,7 @@ with sec6:
 with sec7:
     estrategia_times.render_proximos(fx, CODIGOS)
     st.divider()
-       carregar_jogos = lambda c: hist_estrategia(c, tuple(TEMP_ANTIGAS), TEMP_ATUAL)[0]
-
+    carregar_jogos = lambda c: hist_estrategia(c, tuple(TEMP_ANTIGAS), TEMP_ATUAL)[0]
     render_fav(carregar_jogos, CODIGOS)
     st.divider()
     estrategia_times.render(carregar_jogos, CODIGOS)
