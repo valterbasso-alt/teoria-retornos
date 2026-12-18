@@ -78,11 +78,6 @@ def render(carregar, codigos, fx, hoje, odds_fn):
                          "Odd 1º/2º": uc if lado == "Casa" else uv,
                          **filtro2(h, time, lado, of, oz)})   # filtro 2
 
-    st.write("Colunas fx:", fx.columns.tolist())
-    st.write("Códigos das ligas:", list(codigos))
-    st.write("Hoje:", hoje, "| Datas fx:", fx["data"].head().tolist() if "data" in fx else "SEM COLUNA data")
-    st.write("Jogos futuros encontrados:", len(prox))
-
         # ---------- VISÍVEL ----------
     st.subheader("🎯 Próximos jogos que se encaixam")
     pj = pd.DataFrame(prox)
