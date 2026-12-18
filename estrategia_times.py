@@ -50,7 +50,7 @@ def render(carregar, codigos, fx, hoje, odds_fn):
     for cod in ligas_sel or list(codigos):
         try:
             h = carregar(cod)
-            f1 = fx[fx["Div"] == cod] if "Div" in fx.columns else fx
+            f1 = (h["HTHG"].sum() + h["HTAG"].sum()) / max(h["FTHG"].sum() + h["FTAG"].sum(), 1) if "HTHG" in h.columns else 0
         except Exception as e:
             st.error(f"{cod}: {e}")
             continue
