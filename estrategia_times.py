@@ -48,8 +48,9 @@ def render(carregar, codigos, fx, hoje, odds_fn):
 
     prox, hist_ap, por_liga = [], [], []
     for cod in ligas_sel or list(codigos):
-        try:
-            h, f1 = carregar(cod)
+                try:
+            h = carregar(cod)
+            f1 = fx[fx["Div"] == cod] if "Div" in fx.columns else fx
         except Exception as e:
             st.error(f"{cod}: {e}")
             continue
