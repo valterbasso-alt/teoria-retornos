@@ -773,6 +773,14 @@ def confianca(r):
         return badge("MÉDIA", "#eab308")
     return badge("BAIXA", "#94a3b8")
 
+
+def status_teoria(r):
+    if r["vizJ"] is None or not unanime(r):
+        return "—"
+    if r["prev"] == r["prev_geral"]:
+        return "✅ Unânime"
+    return "🟡 3 iguais"
+
 UNAN = [(ch, ligas[ch][2], ligas[ch][3], r) for ch, r in RES.items() if unanime(r)]
 UNAN.sort(key=lambda x: (x[3]["prev"] != x[3]["prev_geral"],
                          list(CODIGOS).index(x[1]), MERCADOS.index(x[2])))
