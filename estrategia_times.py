@@ -108,7 +108,13 @@ def render(carregar, codigos, fx, hoje, odds_fn):
            "Odd fav.", "Odd 1º/2º", "Resultado", "Lucro"]]
     cr = {"GREEN": "background-color:#bbf7d0;color:#14532d;font-weight:600",
           "RED": "background-color:#fecaca;color:#7f1d1d;font-weight:600"}
+    j = j.reset_index(drop=True)
+    j = j.loc[:, ~j.columns.duplicated()]
     st.dataframe(j.style.map(lambda x: cr.get(x, ""), subset=["Resultado"])
+                 .format({"Odd fav.": "{:.2f}", "Odd 1º/2º": "{:.2f}", "Lucro": "{:+.2f}"}),
+                 hide_index=True, use_container_width=True, height=400)
+
+
                  .format({"Odd fav.": "{:.2f}", "Odd 1º/2º": "{:.2f}", "Lucro": "{:+.2f}"}),
                  hide_index=True, use_container_width=True, height=400)
 
