@@ -48,7 +48,7 @@ def render(carregar, codigos, fx, hoje, odds_fn):
 
     prox, hist_ap, por_liga = [], [], []
     for cod in ligas_sel or list(codigos):
-               try:
+        try:
             h, f1 = carregar(cod)
         except Exception as e:
             st.error(f"{cod}: {e}")
