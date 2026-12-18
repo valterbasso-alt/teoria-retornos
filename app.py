@@ -1193,12 +1193,17 @@ with sec7:
     carregar_jogos = lambda c: pd.concat(
         [antigas_seguro(c, TEMP_ANTIGAS), atual(c, TEMP_ATUAL)],
         ignore_index=True)
-    st.write("Próximos jogos:", len(fx))
-    st.write(fx.head(), HOJE)
-    estrategia_times.render(carregar_jogos, CODIGOS, fx, HOJE, odds_um_tempo)
 
-st.markdown(f'''<div class="rodape">Teoria dos Retornos · Dados: football-data.co.uk ·
-Temporadas {", ".join(TEMP_ANTIGAS)} + {TEMP_ATUAL} (atual) ·
-Odds "Ganha um dos tempos" estimadas (modelo de Poisson) · Uso analítico, não é recomendação de aposta.</div>''',
-            unsafe_allow_html=True)
+    # Filtro 3: liga a Teoria dos Retornos à estratégia
+    teoria = {}
+    for chave, (_, _, cod, m) in ligas.items():
+        r = RES[chave]
+        s = status_teoria(r)
+        if s != "—":
+            k = (cod, pd.Timestamp(r["alvo"]).date())
+            teoria.setdefault(k, []).append(f"{s} {CURTO[m]}: {curto(m, r['prev'])}")
+    teoria = {k: " | ".join(v) for k, v in teoria.items()}
+
+    estrategia_times.render(carregar_jogos, CODIGOS, fx, HOJE, odds_um_tempo, teoria=teoria)
+
 
