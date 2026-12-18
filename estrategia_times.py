@@ -7,6 +7,17 @@ FMT = {"Odd fav.": "{:.2f}", "Odd zebra": "{:.2f}", "Odd 1º/2º": "{:.2f}", "Ac
        "Lucro (u)": "{:+.2f}", "ROI %": "{:+.1f}", "% gols 1º T": "{:.1f}"}
 
 
+def montar_teoria(resultados, status_fn):
+    """Transforma os resultados da Teoria em {(código da liga, data): 'status - previsão'}."""
+    teoria = {}
+    for r in resultados:
+        status = status_fn(r)
+        if status != "—":
+            data = pd.to_datetime(r["data"]).date()
+            teoria[(r["liga"], data)] = f'{status} - {r["prev"]}'
+    return teoria
+
+
 def _jogos(h, lado):
     """Aposta no time do lado informado para ganhar o 1º ou o 2º tempo (green × 0,95)."""
     t, of, oz, gh, zh, gf, zf, ou = LADO[lado]
@@ -37,14 +48,16 @@ def filtro2(h, time, lado, odd_fav, odd_zeb):
     return {"Jogos na faixa": r.pop("Jogos"), **r}
 
 
-def render(carregar, codigos, fx, hoje, odds_fn):
+def render(carregar, codigos, fx, hoje, odds_fn, teoria=None):
+    teoria = teoria or {}
     st.caption("Aposta no **favorito** (menor odd 1X2) para **ganhar o 1º ou o 2º tempo**. "
                "Odds pelo Poisson calibrado por liga · green = odd × 0,95 − 1 · red = −1.")
-    c1, c2, c3 = st.columns([2, 3, 2])
+    c1, c2, c3, c4 = st.columns([2, 3, 2, 2])
     odd_max = c1.slider("Odd máxima do favorito", 1.10, 2.15, 2.00, 0.05, key="ef_odd")
     ligas_sel = c2.multiselect("Ligas", list(codigos), format_func=codigos.get,
                                placeholder="Todas as ligas", key="ef_ligas")
     com_aviso = c3.toggle("Incluir ⚠️ amostra insuficiente", key="ef_amostra")
+    so_teoria = c4.toggle("Só aprovados pela Teoria", key="ef_teoria")
 
     prox, hist_ap, por_liga = [], [], []
     for cod in ligas_sel or list(codigos):
@@ -76,13 +89,18 @@ def render(carregar, codigos, fx, hoje, odds_fn):
                          "Mandante": r.HomeTeam, "Visitante": r.AwayTeam, "Favorito": time,
                          "Lado": lado, "Odd fav.": of, "Odd zebra": oz,
                          "Odd 1º/2º": uc if lado == "Casa" else uv,
-                         **filtro2(h, time, lado, of, oz)})   # filtro 2
+                         **filtro2(h, time, lado, of, oz),          # filtro 2
+                         "Teoria": teoria.get((cod, r.data.date()), "—")})  # filtro 3
 
         # ---------- VISÍVEL ----------
     st.subheader("🎯 Próximos jogos que se encaixam")
     pj = pd.DataFrame(prox)
     ok = ["✔️ Lucrativo"] + (["⚠️ Amostra insuficiente"] if com_aviso else [])
-    pj = pj[pj["Status"].isin(ok)].sort_values("_d").drop(columns="_d") if not pj.empty else pj
+    if not pj.empty:
+        pj = pj[pj["Status"].isin(ok)]
+        if so_teoria:
+            pj = pj[pj["Teoria"] != "—"]
+        pj = pj.sort_values("_d").drop(columns="_d")
     if pj.empty:
         st.info("Nenhum próximo jogo passou nos filtros.")
     else:
@@ -113,10 +131,3 @@ def render(carregar, codigos, fx, hoje, odds_fn):
     st.dataframe(j.style.map(lambda x: cr.get(x, ""), subset=["Resultado"])
                  .format({"Odd fav.": "{:.2f}", "Odd 1º/2º": "{:.2f}", "Lucro": "{:+.2f}"}),
                  hide_index=True, use_container_width=True, height=400)
-
-
-                 .format({"Odd fav.": "{:.2f}", "Odd 1º/2º": "{:.2f}", "Lucro": "{:+.2f}"}),
-                 hide_index=True, use_container_width=True, height=400)
-
-
-
