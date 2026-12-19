@@ -230,12 +230,16 @@ def render(carregar, codigos, fx, hoje, odds_fn, teoria=None, aprov_um_tempo=Non
     if pj.empty:
         st.info("Nenhum próximo jogo encontrado.")
     else:
-        ok = [ST_OK] + ([ST_POUCO] if com_aviso else [])
+             ok = [ST_OK] + ([ST_POUCO] if com_aviso else [])
+        teo = pj["Teoria"].astype(str)
+        sem_teoria = teo == "—"
+        lado_ok = pd.Series([f"{l} →" in t for l, t in zip(pj["Lado"], teo)], index=pj.index)
         pj["Motivo"] = np.select(
             [pj["_odd"] & pj["_contra"], pj["_odd"],
-             ~pj["Status"].isin(ok), so_teoria & (pj["Teoria"] == "—")],
+             ~pj["Status"].isin(ok), sem_teoria, ~lado_ok],
             ["Teoria aponta o azarão (odd acima do máximo)", "Odd acima do máximo",
-             "Status: " + pj["Status"], "Sem aprovação da Teoria"],
+             "Status: " + pj["Status"], "Teoria sem previsão 1º/2º",
+             "Teoria aponta o lado contrário"],
             default="")
         pj = pj.sort_values("_d")
         aprov, desc = pj[pj["Motivo"] == ""], pj[pj["Motivo"] != ""]
