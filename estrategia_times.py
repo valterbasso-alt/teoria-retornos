@@ -157,13 +157,14 @@ def render(carregar, codigos, fx, hoje, odds_fn, teoria=None, aprov_um_tempo=Non
                     "odds 1º/2º por Poisson calibrado · green = odd × 0,95 − 1 · red = −1 · "
                     "✅ = unânime na Teoria dos Retornos")
             
-    c1, c2, c3, c4, c5 = st.columns([2, 3, 2, 2, 2])
+        _, c1, c2, c3, _ = st.columns([1, 2, 3, 2.5, 1])
     odd_max = c1.slider("Odd máxima do favorito", 1.10, 2.15, 2.00, 0.05, key="ef_odd")
     ligas_sel = c2.multiselect("Ligas", list(codigos), format_func=codigos.get,
                                placeholder="Todas as ligas", key="ef_ligas")
-    com_aviso = c3.toggle("Incluir ⚠️ amostra insuficiente", key="ef_amostra")
-    so_teoria = c4.toggle("Só aprovados pela Teoria", key="ef_teoria")
-    ver_desc = c5.toggle("Mostrar descartados", key="ef_desc")
+    with c3:
+        com_aviso = st.toggle("Incluir ⚠️ amostra insuficiente", key="ef_amostra")
+        so_teoria = st.toggle("Só aprovados pela Teoria", key="ef_teoria")
+        ver_desc = st.toggle("Mostrar descartados", key="ef_desc")
 
     prox, hist_ap, por_liga = [], [], []
     for cod in ligas_sel or list(codigos):
@@ -200,7 +201,7 @@ def render(carregar, codigos, fx, hoje, odds_fn, teoria=None, aprov_um_tempo=Non
                          "Teoria": _teoria(teoria, cod, r.data.date())})       # filtro 3
 
     # ---------- VISÍVEL ----------
-    _sec("🎯 Próximos jogos que se encaixam", "#ec4899")
+    _sec("🎯 Jogos que se encaixam", "#ec4899")
     pj = pd.DataFrame(prox)
 
     if pj.empty:
