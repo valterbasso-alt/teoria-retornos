@@ -199,11 +199,19 @@ def render(carregar, codigos, fx, hoje, odds_fn, teoria=None, aprov_um_tempo=Non
 
 
 
-    # ---------- VISÍVEL ----------
+       # ---------- VISÍVEL ----------
 
     st.subheader("🎯 Próximos jogos que se encaixam")
 
     pj = pd.DataFrame(prox)
+
+    VERDE = "background-color:#bbf7d0;color:#14532d;font-weight:600"
+
+    def _estilo(df):
+        df = df.reset_index(drop=True)
+        ok = df["Teoria"].astype(str).str.contains("✅").tolist()
+        return (df.style.apply(lambda l: [VERDE if ok[l.name] else ""] * len(l), axis=1)
+                .format(FMT, na_rep="—"))
 
     if pj.empty:
 
@@ -225,7 +233,8 @@ def render(carregar, codigos, fx, hoje, odds_fn, teoria=None, aprov_um_tempo=Non
 
         aprov, desc = pj[pj["Motivo"] == ""].drop(columns="Motivo"), pj[pj["Motivo"] != ""]
 
-        st.caption(f"{len(pj)} jogos analisados · {len(aprov)} aprovados · {len(desc)} descartados")
+        st.caption(f"{len(pj)} jogos analisados · {len(aprov)} aprovados · {len(desc)} descartados · "
+                   "linha verde = unânime e bate com o histórico (✅)")
 
         if aprov.empty:
 
@@ -233,7 +242,7 @@ def render(carregar, codigos, fx, hoje, odds_fn, teoria=None, aprov_um_tempo=Non
 
         else:
 
-            st.dataframe(aprov.style.format(FMT, na_rep="—"), hide_index=True,
+            st.dataframe(_estilo(aprov), hide_index=True,
 
                          use_container_width=True, column_config=COLS)
 
@@ -241,10 +250,9 @@ def render(carregar, codigos, fx, hoje, odds_fn, teoria=None, aprov_um_tempo=Non
 
             st.subheader("🚫 Descartados")
 
-            st.dataframe(desc.style.format(FMT, na_rep="—"), hide_index=True,
+            st.dataframe(_estilo(desc), hide_index=True,
 
                          use_container_width=True, column_config=COLS)
-
 
 
          # ---------- ESCONDIDO ----------
