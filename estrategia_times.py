@@ -141,7 +141,7 @@ def filtro2(h, time, lado, odd_fav, odd_zeb):
     d = d[d["Odd fav."].between(odd_fav - D_FAV, odd_fav + D_FAV)
           & d["Odd zebra"].between(odd_zeb * (1 - D_ZEB), odd_zeb * (1 + D_ZEB))]
     r = _resumo(d)
-    r["Status"] = ("⚠️ Amostra insuficiente" if r["Jogos"] < MIN_J
+        r["Status"] = ("🧪 Amostra pequena" if r["Jogos"] < MIN_J
                    else "✔️ Lucrativo" if r["Lucro (u)"] > 0 else "❌ Não lucrativo")
     return {"Jogos na faixa": r.pop("Jogos"), **r}
 
@@ -157,14 +157,21 @@ def render(carregar, codigos, fx, hoje, odds_fn, teoria=None, aprov_um_tempo=Non
                     "odds 1º/2º por Poisson calibrado · green = odd × 0,95 − 1 · red = −1 · "
                     "✅ = unânime na Teoria dos Retornos")
             
-    _, c1, c2, c3, _ = st.columns([1, 2, 3, 2.5, 1])
+    _, c1, c2, _ = st.columns([1, 2, 3, 1])
     odd_max = c1.slider("Odd máxima do favorito", 1.10, 2.15, 2.00, 0.05, key="ef_odd")
     ligas_sel = c2.multiselect("Ligas", list(codigos), format_func=codigos.get,
                                placeholder="Todas as ligas", key="ef_ligas")
-    with c3:
-        com_aviso = st.toggle("Incluir ⚠️ amostra insuficiente", key="ef_amostra")
-        so_teoria = st.toggle("Só aprovados pela Teoria", key="ef_teoria")
-        ver_desc = st.toggle("Mostrar descartados", key="ef_desc")
+    _, c3, _ = st.columns([1, 5, 1])
+    B_AMOSTRA, B_TEORIA, B_DESC = ("🧪 Incluir amostra pequena",
+                                   "🎯 Só aprovados pela Teoria",
+                                   "🚫 Mostrar descartados")
+    escolhidos = c3.pills("Filtros", [B_AMOSTRA, B_TEORIA, B_DESC],
+                          selection_mode="multi", key="ef_filtros",
+                          label_visibility="collapsed") or []
+    com_aviso = B_AMOSTRA in escolhidos
+    so_teoria = B_TEORIA in escolhidos
+    ver_desc = B_DESC in escolhidos
+
 
     prox, hist_ap, por_liga = [], [], []
     for cod in ligas_sel or list(codigos):
@@ -207,7 +214,7 @@ def render(carregar, codigos, fx, hoje, odds_fn, teoria=None, aprov_um_tempo=Non
     if pj.empty:
         st.info("Nenhum próximo jogo encontrado.")
     else:
-        ok = ["✔️ Lucrativo"] + (["⚠️ Amostra insuficiente"] if com_aviso else [])
+                    ok = ["✔️ Lucrativo"] + (["🧪 Amostra pequena"] if com_aviso else [])
         pj["Motivo"] = np.select(
             [pj["_odd"], ~pj["Status"].isin(ok), so_teoria & (pj["Teoria"] == "—")],
             ["Odd fav. acima do máximo", "Status: " + pj["Status"], "Sem aprovação da Teoria"],
