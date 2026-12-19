@@ -12,7 +12,14 @@ FMT = {"Odd fav.": "{:.2f}", "Odd zebra": "{:.2f}", "Odd 1º/2º": "{:.2f}", "Ac
        "Lucro (u)": "{:+.2f}", "ROI %": "{:+.1f}", "% gols 1º T": "{:.1f}"}
 
 CSS = """<style>
-.pj-kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:4px 0 18px}
+[data-baseweb="tab-highlight"]{background:#7c5cff!important}
+.stSlider [role="slider"]{background:#7c5cff!important;border-color:#7c5cff!important;box-shadow:0 0 0 4px rgba(124,92,255,.2)!important}
+.stSlider [data-testid="stThumbValue"]{color:#a78bfa!important;font-weight:700}
+div[data-testid="stVerticalBlockBorderWrapper"]:has(.pj-flt){background:var(--surface);border-radius:16px!important;border-color:var(--border)!important;padding:4px 6px}
+.pj-flt{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:700;margin-bottom:-6px}
+.pj-tt{font-size:22px;font-weight:800;color:var(--text);margin:6px 0 2px}
+.pj-sub{font-size:13px;color:var(--muted);margin-bottom:10px}
+.pj-kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:14px 0 18px}
 .pj-kpi{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:14px 18px}
 .pj-kpi span{display:block;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .pj-kpi b{display:block;font-size:28px;font-weight:800;margin-top:4px;color:var(--text)}
@@ -51,9 +58,24 @@ NOME_COD = {
     "Turquia - Süper Lig": "T1", "Grécia - Super League": "G1",
 }
 
+EXPLICA = """
+**Como funciona**
+
+- Apostamos no **favorito** do jogo (o time com a menor odd).
+- O mercado é **ganhar o 1º OU o 2º tempo**: basta vencer um dos dois tempos.
+- As odds são calculadas pelo **modelo de Poisson**, ajustado para cada liga.
+
+**Como o jogo é aprovado**
+
+1. A odd do favorito tem que estar **abaixo do máximo** escolhido.
+2. No histórico, o time precisa ter sido **lucrativo** em jogos parecidos (mesmo mando e odds na mesma faixa).
+3. *(Opcional)* A **Teoria dos Retornos** precisa aprovar a liga.
+
+**Conta do lucro:** green = odd × 0,95 − 1 · red = −1
+"""
+
 
 def _teoria(teoria, cod, d):
-    """Teoria vale para a rodada da liga (data analisada até +DIAS_RODADA). Só itens 1º/2º."""
     for (c, dt), v in teoria.items():
         if c == cod and dt <= d <= dt + timedelta(days=DIAS_RODADA):
             itens = v if isinstance(v, (list, tuple)) else str(v).split(" · ")
@@ -64,7 +86,6 @@ def _teoria(teoria, cod, d):
 
 
 def _jogos(h, lado):
-    """Aposta no time do lado informado para ganhar o 1º ou o 2º tempo (green × 0,95)."""
     t, of, oz, gh, zh, gf, zf, ou = LADO[lado]
     d = h.dropna(subset=[gh, zh, gf, zf, ou])
     green = (d[gh] > d[zh]) | ((d[gf] - d[gh]) > (d[zf] - d[zh]))
@@ -83,7 +104,6 @@ def _resumo(d):
 
 
 def filtro2(h, time, lado, odd_fav, odd_zeb):
-    """Mesma liga, mesmo mando e só jogos do próprio favorito dentro das faixas de odd."""
     d = _jogos(h[h[LADO[lado][0]] == time], lado)
     d = d[d["Odd fav."].between(odd_fav - D_FAV, odd_fav + D_FAV)
           & d["Odd zebra"].between(odd_zeb * (1 - D_ZEB), odd_zeb * (1 + D_ZEB))]
@@ -137,16 +157,28 @@ def render(carregar, codigos, fx, hoje, odds_fn, teoria=None, aprov_um_tempo=Non
     teoria = teoria or {}
     aprov_um_tempo = aprov_um_tempo or {}
     st.markdown(CSS, unsafe_allow_html=True)
-    st.caption("Aposta no **favorito** (menor odd 1X2) para **ganhar o 1º ou o 2º tempo**. "
-               "Odds pelo Poisson calibrado por liga · green = odd × 0,95 − 1 · red = −1.")
 
-    c1, c2 = st.columns([1, 1])
-    odd_max = c1.slider("Odd máxima do favorito", 1.10, 2.15, 2.00, 0.05, key="ef_odd")
-    ligas_sel = c2.multiselect("Ligas", list(codigos), format_func=codigos.get,
-                               placeholder="Todas as ligas", key="ef_ligas")
-    t1, t2 = st.columns(2)
-    com_aviso = t1.toggle("Incluir amostra pequena", key="ef_amostra")
-    so_teoria = t2.toggle("Só aprovados pela Teoria", key="ef_teoria")
+    # ---------- TÍTULO + BOTÃO DE EXPLICAÇÃO ----------
+    a, b = st.columns([3, 1], vertical_alignment="center")
+    a.markdown('<div class="pj-tt">🎯 Favorito ganha um dos tempos</div>'
+               '<div class="pj-sub">Próximos jogos que passam nos filtros da estratégia</div>',
+               unsafe_allow_html=True)
+    with b:
+        caixa = st.popover("ℹ️ Entenda a estratégia", use_container_width=True) \
+            if hasattr(st, "popover") else st.expander("ℹ️ Entenda a estratégia")
+        with caixa:
+            st.markdown(EXPLICA)
+
+    # ---------- PAINEL DE FILTROS ----------
+    with st.container(border=True):
+        st.markdown('<div class="pj-flt">Filtros</div>', unsafe_allow_html=True)
+        c1, c2 = st.columns([1, 1.3])
+        odd_max = c1.slider("Odd máxima do favorito", 1.10, 2.15, 2.00, 0.05, key="ef_odd")
+        ligas_sel = c2.multiselect("Ligas", list(codigos), format_func=codigos.get,
+                                   placeholder="Todas as ligas", key="ef_ligas")
+        t1, t2, _ = st.columns([1, 1, 1])
+        com_aviso = t1.toggle("Incluir amostra pequena", key="ef_amostra")
+        so_teoria = t2.toggle("Só aprovados pela Teoria", key="ef_teoria")
 
     prox, hist_ap = [], []
     for cod in ligas_sel or list(codigos):
@@ -180,7 +212,6 @@ def render(carregar, codigos, fx, hoje, odds_fn, teoria=None, aprov_um_tempo=Non
                          "Teoria": _teoria(teoria, cod, r.data.date())})
 
     # ---------- PRÓXIMOS JOGOS ----------
-    st.subheader("🎯 Próximos jogos que se encaixam")
     pj = pd.DataFrame(prox)
     if pj.empty:
         st.info("Nenhum próximo jogo encontrado.")
