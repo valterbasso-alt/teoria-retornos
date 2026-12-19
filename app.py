@@ -730,9 +730,9 @@ if not ligas:
 salvar_hist(ligas, RES, int(K))
 
 st.markdown(f'''<div class="hdr"><div><h1>Teoria dos Retornos</h1>
-<div class="sub">Análise por vizinhos mais próximos · {len(CODIGOS)} ligas · {len(MERCADOS)} mercados</div></div>
+<div class="sub">{len(CODIGOS)} ligas · {len(MERCADOS)} mercados</div></div>
 <div class="info">Atualizado em {pd.Timestamp.now(tz="America/Sao_Paulo"):%d/%m/%Y %H:%M}<br>
-K = {K} vizinhos · janela de {JANELA} datas</div></div>''', unsafe_allow_html=True)
+</div></div>''', unsafe_allow_html=True)
 
 # ---------- AVISOS DE FALHA ----------
 if FALHAS:
