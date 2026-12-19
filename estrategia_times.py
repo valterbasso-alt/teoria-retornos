@@ -49,8 +49,9 @@ def filtro2(h, time, lado, odd_fav, odd_zeb):
     return {"Jogos na faixa": r.pop("Jogos"), **r}
 
 
-def render(carregar, codigos, fx, hoje, odds_fn, teoria=None):
+def render(carregar, codigos, fx, hoje, odds_fn, teoria=None, aprov_um_tempo=None):
     teoria = teoria or {}
+    aprov_um_tempo = aprov_um_tempo or {}
     st.caption("Aposta no **favorito** (menor odd 1X2) para **ganhar o 1º ou o 2º tempo**. "
                "Odds pelo Poisson calibrado por liga · green = odd × 0,95 − 1 · red = −1.")
     c1, c2, c3, c4, c5 = st.columns([2, 3, 2, 2, 2])
@@ -118,20 +119,33 @@ def render(carregar, codigos, fx, hoje, odds_fn, teoria=None):
             st.dataframe(desc.style.format(FMT, na_rep="—"), hide_index=True,
                          use_container_width=True, column_config=COLS)
 
-    # ---------- ESCONDIDO ----------
+      # ---------- ESCONDIDO ----------
     if not hist_ap or not st.toggle("Mostrar resumo e histórico", key="ef_mais"):
         return
-    g = _resumo(pd.concat(hist_ap))
+
+    h = pd.concat(hist_ap)
+
+    # Filtro: só ligas aprovadas pela Teoria no 1º/2º e no lado previsto (Casa/Visitante)
+    if aprov_um_tempo:
+        ok = h.apply(lambda r: r["Liga"] in aprov_um_tempo
+                     and aprov_um_tempo[r["Liga"]].startswith(str(r["Lado"])), axis=1)
+        h = h[ok]
+    if h.empty:
+        st.info("Nenhum jogo histórico nas ligas aprovadas pela Teoria (1º/2º).")
+        return
+
+    g = _resumo(h)
     k = st.columns(4)
     k[0].metric("Jogos", g["Jogos"]); k[1].metric("Acerto", f"{g['Acerto %']:.1f}%")
     k[2].metric("Lucro (u)", f"{g['Lucro (u)']:+.2f}"); k[3].metric("ROI", f"{g['ROI %']:+.1f}%")
 
     st.subheader("Por liga")
-    tb = pd.DataFrame(por_liga).sort_values("ROI %", ascending=False)
+    tb = pd.DataFrame([{"Liga": l, **_resumo(x)} for l, x in h.groupby("Liga")])
+    tb = tb.sort_values("ROI %", ascending=False)
     st.dataframe(tb.style.format(FMT, na_rep="—"), hide_index=True, use_container_width=True)
 
     st.subheader("Jogos")
-    j = pd.concat(hist_ap).sort_values("data", ascending=False)
+    j = h.sort_values("data", ascending=False)
     j["Data"] = j["data"].dt.strftime("%d/%m/%Y")
     j["Resultado"] = np.where(j["Green"], "GREEN", "RED")
     j = j[["Data", "Liga", "Mandante", "Visitante", "Favorito", "Lado",
