@@ -205,7 +205,7 @@ def render(carregar, codigos, fx, hoje, odds_fn, teoria=None, aprov_um_tempo=Non
 
         if fx.empty:
             continue
-            for r in fx[(fx["Div"] == cod) & (fx["data"].dt.normalize() >= hoje)].itertuples():
+        for r in fx[(fx["Div"] == cod) & (fx["data"].dt.normalize() >= hoje)].itertuples():
             teo = _teoria(teoria, cod, r.data.date())
             lado = "Casa" if r.OH <= r.OA else "Visit."      # SEMPRE o favorito
             lado_t = _lado_teoria(teo)                       # lado que a Teoria aponta
