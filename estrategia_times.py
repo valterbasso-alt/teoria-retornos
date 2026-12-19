@@ -119,20 +119,31 @@ def render(carregar, codigos, fx, hoje, odds_fn, teoria=None, aprov_um_tempo=Non
             st.dataframe(desc.style.format(FMT, na_rep="—"), hide_index=True,
                          use_container_width=True, column_config=COLS)
 
-      # ---------- ESCONDIDO ----------
+         # ---------- ESCONDIDO ----------
     if not hist_ap or not st.toggle("Mostrar resumo e histórico", key="ef_mais"):
         return
 
     h = pd.concat(hist_ap)
-    st.write("Aprovadas:", aprov_um_tempo)
-    st.write("Ligas no histórico:", h["Liga"].unique().tolist())
-    st.write("Lados no histórico:", h["Lado"].unique().tolist())
 
-    # Filtro: só ligas aprovadas pela Teoria no 1º/2º e no lado previsto (Casa/Visitante)
+    # Filtro: só ligas aprovadas pela Teoria no 1º/2º e no lado previsto (Casa/Visit.)
+    NOME_COD = {
+        "Inglaterra - Premier League": "E0", "Inglaterra - Championship": "E1",
+        "Inglaterra - League One": "E2", "Inglaterra - League Two": "E3",
+        "Inglaterra - National League": "EC", "Escócia - Premiership": "SC0",
+        "Escócia - Championship": "SC1", "Escócia - League One": "SC2",
+        "Escócia - League Two": "SC3", "Alemanha - Bundesliga": "D1",
+        "Alemanha - 2. Bundesliga": "D2", "Itália - Serie A": "I1",
+        "Itália - Serie B": "I2", "Espanha - La Liga": "SP1",
+        "Espanha - La Liga 2": "SP2", "França - Ligue 1": "F1",
+        "França - Ligue 2": "F2", "Holanda - Eredivisie": "N1",
+        "Bélgica - Pro League": "B1", "Portugal - Liga Portugal": "P1",
+        "Turquia - Süper Lig": "T1", "Grécia - Super League": "G1",
+    }
     if aprov_um_tempo:
-        ok = h.apply(lambda r: r["Liga"] in aprov_um_tempo
-                     and aprov_um_tempo[r["Liga"]].startswith(str(r["Lado"])), axis=1)
-        h = h[ok]
+        def _ok(r):
+            cod = NOME_COD.get(r["Liga"])
+            return cod in aprov_um_tempo and str(r["Lado"]) in aprov_um_tempo[cod]
+        h = h[h.apply(_ok, axis=1)]
     if h.empty:
         st.info("Nenhum jogo histórico nas ligas aprovadas pela Teoria (1º/2º).")
         return
@@ -158,3 +169,4 @@ def render(carregar, codigos, fx, hoje, odds_fn, teoria=None, aprov_um_tempo=Non
     st.dataframe(j.style.map(lambda x: cr.get(x, ""), subset=["Resultado"])
                  .format({"Odd fav.": "{:.2f}", "Odd 1º/2º": "{:.2f}", "Lucro": "{:+.2f}"}),
                  hide_index=True, use_container_width=True, height=400)
+
