@@ -155,16 +155,16 @@ def render(carregar, codigos, fx, hoje, odds_fn, teoria=None, aprov_um_tempo=Non
     with st.expander("ℹ️ Legenda"):
         st.markdown("Back no favorito (menor odd 1X2) para vencer o 1º **ou** o 2º tempo · "
                     "odds 1º/2º por Poisson calibrado · green = odd × 0,95 − 1 · red = −1 · "
-                    "✅ = unânime na Teoria dos Retornos")
-            
+                    "✅ = unânime na Teoria dos Retornos · 🧪 = poucos jogos na amostra")
+
     _, c1, c2, _ = st.columns([1, 2, 3, 1])
     odd_max = c1.slider("Odd máxima do favorito", 1.10, 2.15, 2.00, 0.05, key="ef_odd")
     ligas_sel = c2.multiselect("Ligas", list(codigos), format_func=codigos.get,
                                placeholder="Todas as ligas", key="ef_ligas")
     _, c3, _ = st.columns([1, 5, 1])
-    B_AMOSTRA, B_TEORIA, B_DESC = ("🧪 Incluir amostra pequena",
-                                   "🎯 Só aprovados pela Teoria",
-                                   "🚫 Mostrar descartados")
+    B_AMOSTRA = "🧪 Incluir amostra pequena"
+    B_TEORIA = "🎯 Só aprovados pela Teoria"
+    B_DESC = "🚫 Mostrar descartados"
     escolhidos = c3.pills("Filtros", [B_AMOSTRA, B_TEORIA, B_DESC],
                           selection_mode="multi", key="ef_filtros",
                           label_visibility="collapsed") or []
