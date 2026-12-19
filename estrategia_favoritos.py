@@ -1,4 +1,34 @@
+import html
 import numpy as np, pandas as pd, streamlit as st
+
+CSS = """<style>
+.ef-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:8px 0 20px}
+.ef-kpi{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:16px 18px}
+.ef-kpi span{display:block;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.ef-kpi b{display:block;font-size:28px;font-weight:800;margin-top:4px}
+.ef-grupo{background:var(--surface);border:1px solid var(--border);border-radius:14px;margin-bottom:16px;overflow:hidden}
+.ef-gh{display:flex;justify-content:space-between;padding:12px 16px;font-weight:700;font-size:14px;border-bottom:1px solid var(--border);color:var(--text)}
+.ef-gh small{color:var(--muted);font-weight:500}
+.ef-row{display:grid;grid-template-columns:64px 1fr 90px 90px 90px 60px;align-items:center;gap:8px;padding:10px 16px;border-left:4px solid transparent;border-bottom:1px solid var(--border)}
+.ef-row:last-child{border-bottom:none}
+.ef-row:hover{background:var(--hover)}
+.ef-row.g{border-left-color:#22c55e}.ef-row.r{border-left-color:#ef4444}
+.ef-dt{font-size:12px;color:var(--muted);line-height:1.3}
+.ef-tm{font-size:14px;line-height:1.6;color:var(--text)}
+.ef-tm .fav{font-weight:700}
+.ef-pl{text-align:center}
+.ef-pl small{display:block;font-size:10px;color:var(--muted);text-transform:uppercase;margin-bottom:2px}
+.ef-pl b{display:inline-block;background:var(--head);border:1px solid var(--border);border-radius:8px;padding:3px 10px;font-size:13px;color:var(--text)}
+.ef-st{justify-self:center;font-size:11px;font-weight:700;border-radius:999px;padding:3px 10px}
+.ef-st.g{background:rgba(34,197,94,.15);color:#22c55e}.ef-st.r{background:rgba(239,68,68,.15);color:#ef4444}
+.ef-lu{text-align:right;font-weight:700;font-size:14px}
+.ef-lg{display:grid;grid-template-columns:1fr 70px 80px 80px;gap:8px;padding:10px 16px;border-bottom:1px solid var(--border);font-size:14px;color:var(--text)}
+.ef-lg:last-child{border-bottom:none}
+.ef-lg.h{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.ef-lg div+div{text-align:right}
+@media(max-width:700px){.ef-kpis{grid-template-columns:1fr 1fr}
+.ef-row{grid-template-columns:56px 1fr 70px 50px}.ef-hide{display:none}}
+</style>"""
 
 
 def _apostas(df, odd_max, so_casa):
@@ -29,7 +59,35 @@ def _resumo(d):
             "Lucro": lu, "ROI %": 100 * lu / (100 * n)}
 
 
+def _odd(v):
+    return "—" if pd.isna(v) else f"{v:.2f}"
+
+
+def _cor(v):
+    return "#22c55e" if v >= 0 else "#ef4444"
+
+
+def _linha(r):
+    ok = r["Lucro"] > 0
+    c = "g" if ok else "r"
+    h = html.escape(str(r["HomeTeam"]))
+    a = html.escape(str(r["AwayTeam"]))
+    if r["Lado"] == "Casa":
+        h = f'<span class="fav">{h}</span>'
+    else:
+        a = f'<span class="fav">{a}</span>'
+    return (f'<div class="ef-row {c}">'
+            f'<div class="ef-dt">{r["data"]:%d/%m}<br>{r["data"]:%Y}</div>'
+            f'<div class="ef-tm">{h}<br>{a}</div>'
+            f'<div class="ef-pl ef-hide"><small>Odd fav.</small><b>{_odd(r["Odd fav."])}</b></div>'
+            f'<div class="ef-pl ef-hide"><small>1º/2º</small><b>{_odd(r["Odd 1º/2º"])}</b></div>'
+            f'<div class="ef-st {c}">{"GREEN" if ok else "RED"}</div>'
+            f'<div class="ef-lu" style="color:{_cor(r["Lucro"])}">{r["Lucro"]:+.0f}</div>'
+            f'</div>')
+
+
 def render(carregar, codigos):
+    st.markdown(CSS, unsafe_allow_html=True)
     st.caption("Aposta no **favorito** (menor odd 1X2) para **ganhar o 1º ou o 2º tempo**. "
                "Stake 100 por jogo. Odds 1º/2º estimadas pelo modelo de Poisson.")
 
@@ -61,29 +119,53 @@ def render(carregar, codigos):
 
     tudo = pd.concat(partes, ignore_index=True)
     g = _resumo(tudo)
-    cor = "#16a34a" if g["Lucro"] >= 0 else "#dc2626"
-    k = st.columns(4)
-    k[0].metric("Jogos", g["Jogos"])
-    k[1].metric("Acerto", f"{g['Acerto %']:.1f}%")
-    k[2].metric("Lucro", f"{g['Lucro']:+,.0f}".replace(",", "."))
-    k[3].metric("ROI", f"{g['ROI %']:+.1f}%")
 
-    st.subheader("Por liga")
-    tb = pd.DataFrame(linhas).sort_values("ROI %", ascending=False).round(1)
-    pinta = lambda v: (f"color:{'#16a34a' if v >= 0 else '#dc2626'}" if pd.notna(v) else "")
-    st.dataframe(tb.style.map(pinta, subset=["Lucro", "ROI %"]).format(precision=1),
-                 hide_index=True, use_container_width=True)
+    # ---- cartões do topo ----
+    st.markdown(
+        '<div class="ef-kpis">'
+        f'<div class="ef-kpi"><span>Jogos</span><b>{g["Jogos"]}</b></div>'
+        f'<div class="ef-kpi"><span>Acerto</span><b>{g["Acerto %"]:.1f}%</b></div>'
+        f'<div class="ef-kpi"><span>Lucro</span><b style="color:{_cor(g["Lucro"])}">'
+        f'{g["Lucro"]:+,.0f}</b></div>'.replace(",", ".") +
+        f'<div class="ef-kpi"><span>ROI</span><b style="color:{_cor(g["ROI %"])}">'
+        f'{g["ROI %"]:+.1f}%</b></div>'
+        '</div>', unsafe_allow_html=True)
 
-    st.subheader("Jogos")
+    # ---- ranking por liga ----
+    with st.expander("📊 Desempenho por liga", expanded=False):
+        tb = pd.DataFrame(linhas).sort_values("ROI %", ascending=False)
+        rows = ['<div class="ef-lg h"><div>Liga</div><div>Jogos</div>'
+                '<div>Acerto</div><div>ROI</div></div>']
+        for _, r in tb.iterrows():
+            roi = r["ROI %"]
+            rows.append(f'<div class="ef-lg"><div>{html.escape(r["Liga"])}</div>'
+                        f'<div>{int(r["Jogos"])}</div><div>{r["Acerto %"]:.1f}%</div>'
+                        f'<div style="color:{_cor(roi)};font-weight:700">{roi:+.1f}%</div></div>')
+        st.markdown(f'<div class="ef-grupo">{"".join(rows)}</div>', unsafe_allow_html=True)
+
+    # ---- filtro e quantidade ----
+    n_g = int((tudo["Lucro"] > 0).sum())
+    n_r = len(tudo) - n_g
+    f1, f2 = st.columns([3, 1])
+    with f1:
+        filtro = st.radio("Mostrar", [f"Todos {len(tudo)}", f"Green {n_g}", f"Red {n_r}"],
+                          horizontal=True, label_visibility="collapsed", key="ef_filtro")
+    with f2:
+        qtd = st.selectbox("Quantidade", [30, 60, 100, 300], key="ef_qtd",
+                           label_visibility="collapsed",
+                           format_func=lambda x: f"Mostrar {x} jogos")
+
     j = tudo.sort_values("data", ascending=False)
-    j["Data"] = j["data"].dt.strftime("%d/%m/%Y")
-    j["Resultado"] = np.where(j["Lucro"] > 0, "GREEN", "RED")
-    cols = ["Data", "Liga", "HomeTeam", "AwayTeam", "Favorito", "Lado",
-            "Odd fav.", "Odd 1º/2º", "Resultado", "Lucro"]
-    j = j[cols].rename(columns={"HomeTeam": "Mandante", "AwayTeam": "Visitante"})
-    cr = {"GREEN": "background-color:#bbf7d0;color:#14532d;font-weight:600",
-          "RED": "background-color:#fecaca;color:#7f1d1d;font-weight:600"}
-    st.dataframe(j.style.map(lambda x: cr.get(x, ""), subset=["Resultado"])
-                 .format({"Odd fav.": "{:.2f}", "Odd 1º/2º": "{:.2f}", "Lucro": "{:+.0f}"}),
-                 hide_index=True, use_container_width=True, height=400)
+    if filtro.startswith("Green"):
+        j = j[j["Lucro"] > 0]
+    elif filtro.startswith("Red"):
+        j = j[j["Lucro"] <= 0]
+    j = j.head(qtd)
 
+    # ---- jogos agrupados por liga ----
+    blocos = []
+    for liga, gl in j.groupby("Liga", sort=False):
+        corpo = "".join(_linha(r) for _, r in gl.iterrows())
+        blocos.append(f'<div class="ef-grupo"><div class="ef-gh">{html.escape(liga)}'
+                      f'<small>{len(gl)} jogos</small></div>{corpo}</div>')
+    st.markdown("".join(blocos), unsafe_allow_html=True)
