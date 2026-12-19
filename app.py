@@ -1209,7 +1209,8 @@ with sec7:
             k = (cod, pd.Timestamp(r["alvo"]).date())
             teoria.setdefault(k, []).append(f"{s[0]} {CURTO[m]}: {curto(m, r['prev'])}")
     teoria = {k: " | ".join(v) for k, v in teoria.items()}
-    st.write(teoria)   # <-- LINHA NOVA (temporária)
+    st.write({f"{c} | {d}": v for (c, d), v in teoria.items()})   # temporária
+
 
     estrategia_times.render(carregar_jogos, CODIGOS, fx, HOJE, odds_um_tempo, teoria=teoria)
 
