@@ -150,11 +150,13 @@ def render(carregar, codigos, fx, hoje, odds_fn, teoria=None, aprov_um_tempo=Non
     teoria = teoria or {}
     aprov_um_tempo = aprov_um_tempo or {}
     st.markdown(CSS, unsafe_allow_html=True)
-    st.markdown('<div class="et-hero"><h2>⚽ Favorito ganha um dos tempos</h2>'
-                '<p>Back no favorito (menor odd 1X2) para vencer o 1º <b>ou</b> o 2º tempo · '
-                'odds 1º/2º por Poisson calibrado · green = odd × 0,95 − 1 · red = −1 · '
-                '✅ = unânime na Teoria dos Retornos</p></div>', unsafe_allow_html=True)
-
+    st.markdown('<div class="et-hero"><h2>⚽ Favorito ganha um dos tempos</h2></div>',
+                unsafe_allow_html=True)
+    with st.expander("ℹ️ Legenda"):
+        st.markdown("Back no favorito (menor odd 1X2) para vencer o 1º **ou** o 2º tempo · "
+                    "odds 1º/2º por Poisson calibrado · green = odd × 0,95 − 1 · red = −1 · "
+                    "✅ = unânime na Teoria dos Retornos")
+            
     c1, c2, c3, c4, c5 = st.columns([2, 3, 2, 2, 2])
     odd_max = c1.slider("Odd máxima do favorito", 1.10, 2.15, 2.00, 0.05, key="ef_odd")
     ligas_sel = c2.multiselect("Ligas", list(codigos), format_func=codigos.get,
