@@ -5,11 +5,13 @@ import numpy as np, pandas as pd, streamlit as st
 
 
 DESC, MIN_J, D_FAV, D_ZEB = 0.95, 10, 0.15, 0.10
-
 DIAS_RODADA = 3
-
 LADO = {"Casa":   ("HomeTeam", "OH", "OA", "HTHG", "HTAG", "FTHG", "FTAG", "Odd Casa UT"),
         "Visit.": ("AwayTeam", "OA", "OH", "HTAG", "HTHG", "FTAG", "FTHG", "Odd Vis UT")}
+
+ST_OK = "✔️ Lucrativo"
+ST_POUCO = "🧪 Amostra pequena"
+ST_NAO = "❌ Não lucrativo"
 
 # ======================= SÓ VISUAL =======================
 CSS = """<style>
@@ -141,8 +143,8 @@ def filtro2(h, time, lado, odd_fav, odd_zeb):
     d = d[d["Odd fav."].between(odd_fav - D_FAV, odd_fav + D_FAV)
           & d["Odd zebra"].between(odd_zeb * (1 - D_ZEB), odd_zeb * (1 + D_ZEB))]
     r = _resumo(d)
-        r["Status"] = ("🧪 Amostra pequena" if r["Jogos"] < MIN_J
-                   else "✔️ Lucrativo" if r["Lucro (u)"] > 0 else "❌ Não lucrativo")
+    r["Status"] = (ST_POUCO if r["Jogos"] < MIN_J
+                   else ST_OK if r["Lucro (u)"] > 0 else ST_NAO)
     return {"Jogos na faixa": r.pop("Jogos"), **r}
 
 
@@ -171,7 +173,6 @@ def render(carregar, codigos, fx, hoje, odds_fn, teoria=None, aprov_um_tempo=Non
     com_aviso = B_AMOSTRA in escolhidos
     so_teoria = B_TEORIA in escolhidos
     ver_desc = B_DESC in escolhidos
-
 
     prox, hist_ap, por_liga = [], [], []
     for cod in ligas_sel or list(codigos):
@@ -204,8 +205,8 @@ def render(carregar, codigos, fx, hoje, odds_fn, teoria=None, aprov_um_tempo=Non
                          "Mandante": r.HomeTeam, "Visitante": r.AwayTeam, "Favorito": time,
                          "Lado": lado, "Odd fav.": of, "Odd zebra": oz,
                          "Odd 1º/2º": uc if lado == "Casa" else uv,
-                         **filtro2(h, time, lado, of, oz),                     # filtro 2
-                         "Teoria": _teoria(teoria, cod, r.data.date())})       # filtro 3
+                         **filtro2(h, time, lado, of, oz),
+                         "Teoria": _teoria(teoria, cod, r.data.date())})
 
     # ---------- VISÍVEL ----------
     _sec("🎯 Jogos que se encaixam", "#ec4899")
@@ -214,7 +215,7 @@ def render(carregar, codigos, fx, hoje, odds_fn, teoria=None, aprov_um_tempo=Non
     if pj.empty:
         st.info("Nenhum próximo jogo encontrado.")
     else:
-                    ok = ["✔️ Lucrativo"] + (["🧪 Amostra pequena"] if com_aviso else [])
+        ok = [ST_OK] + ([ST_POUCO] if com_aviso else [])
         pj["Motivo"] = np.select(
             [pj["_odd"], ~pj["Status"].isin(ok), so_teoria & (pj["Teoria"] == "—")],
             ["Odd fav. acima do máximo", "Status: " + pj["Status"], "Sem aprovação da Teoria"],
@@ -243,7 +244,6 @@ def render(carregar, codigos, fx, hoje, odds_fn, teoria=None, aprov_um_tempo=Non
 
     h = pd.concat(hist_ap)
 
-    # Filtro: só ligas aprovadas pela Teoria no 1º/2º e no lado previsto (Casa/Visit.)
     NOME_COD = {
         "Inglaterra - Premier League": "E0", "Inglaterra - Championship": "E1",
         "Inglaterra - League One": "E2", "Inglaterra - League Two": "E3",
@@ -282,7 +282,8 @@ def render(carregar, codigos, fx, hoje, odds_fn, teoria=None, aprov_um_tempo=Non
     rows = ['<div class="et-lg h"><div>Liga</div><div>Jogos</div><div class="et-hide">Acerto</div>'
             '<div class="et-hide">Lucro (u)</div><div>ROI</div></div>']
     for _, r in tb.iterrows():
-        a = r["Acerto %"]; ca = VERDE if a >= 60 else ("#eab308" if a >= 50 else VERM)
+        a = r["Acerto %"]
+        ca = VERDE if a >= 60 else ("#eab308" if a >= 50 else VERM)
         rows.append(f'<div class="et-lg"><div><b>{esc(r["Liga"])}</b></div><div>{int(r["Jogos"])}</div>'
                     f'<div class="et-hide"><div class="et-bar"><div style="width:{a:.0f}%;background:{ca}"></div></div>'
                     f'<small style="color:{ca}">{a:.1f}%</small></div>'
