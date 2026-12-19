@@ -111,21 +111,19 @@ def _teoria(teoria, cod, d):
     Mostra só os itens do mercado 1º/2º (sem FT)."""
     for (c, dt), v in teoria.items():
         if c == cod and dt <= d <= dt + timedelta(days=DIAS_RODADA):
-            if isinstance(v, (list, tuple)):
-                itens = [str(i) for i in v]
-            else:
-                itens = str(v).replace(" · ", " | ").split(" | ")
-            itens = [i.strip() for i in itens if "1º/2º" in i]
+            itens = v if isinstance(v, (list, tuple)) else str(v).split(" · ")
+            itens = [str(i) for i in itens if "1º/2º" in str(i)]
             if itens:
-                return " | ".join(itens)
+                return " · ".join(itens)
     return "—"
 
 
-def _lado_teoria(teo):
-    """Lado apontado pela Teoria no 1º/2º: 'Casa', 'Visit.' ou None."""
-    t = str(teo)
-    c, v = "Casa" in t, "Visit" in t      # pega "Visit." e "Visitante"
-    return "Casa" if c and not v else ("Visit." if v and not c else None)
+def _teoria_bate(teo, lado):
+    """True se a Teoria aponta o mesmo lado do favorito."""
+    t = str(teo).lower()
+    if lado == "Casa":
+        return "casa" in t or "mandante" in t
+    return "visit" in t or "fora" in t
 
 
 def _jogos(h, lado):
@@ -148,7 +146,7 @@ def _resumo(d):
 
 
 def filtro2(h, time, lado, odd_fav, odd_zeb):
-    """Mesma liga, mesmo mando e só jogos do próprio time dentro das faixas de odd."""
+    """Mesma liga, mesmo mando e só jogos do próprio favorito dentro das faixas de odd."""
     d = _jogos(h[h[LADO[lado][0]] == time], lado)
     d = d[d["Odd fav."].between(odd_fav - D_FAV, odd_fav + D_FAV)
           & d["Odd zebra"].between(odd_zeb * (1 - D_ZEB), odd_zeb * (1 + D_ZEB))]
@@ -165,24 +163,21 @@ def render(carregar, codigos, fx, hoje, odds_fn, teoria=None, aprov_um_tempo=Non
     st.markdown('<div class="et-hero"><h2>⚽ Favorito ganha um dos tempos</h2></div>',
                 unsafe_allow_html=True)
     with st.expander("ℹ️ Legenda"):
-        st.markdown("Back no lado apontado pela Teoria (ou no favorito, se não houver Teoria) "
-                    "para vencer o 1º **ou** o 2º tempo · odds 1º/2º por Poisson calibrado · "
-                    "green = odd × 0,95 − 1 · red = −1 · "
-                    "✅ = unânime na Teoria dos Retornos · 🧪 = poucos jogos na amostra")
+        st.markdown("Back no favorito (menor odd 1X2) para vencer o 1º **ou** o 2º tempo · "
+                    "odds 1º/2º por Poisson calibrado · green = odd × 0,95 − 1 · red = −1 · "
+                    "✅ = unânime na Teoria dos Retornos · 🧪 = poucos jogos na amostra (só com lucro positivo)")
 
     _, c1, c2, _ = st.columns([1, 2, 3, 1])
     odd_max = c1.slider("Odd máxima do favorito", 1.10, 2.15, 2.00, 0.05, key="ef_odd")
     ligas_sel = c2.multiselect("Ligas", list(codigos), format_func=codigos.get,
                                placeholder="Todas as ligas", key="ef_ligas")
     _, c3, _ = st.columns([1, 5, 1])
-    B_AMOSTRA = "🧪 Incluir amostra pequena"
-    B_TEORIA = "🎯 Só aprovados pela Teoria"
+    B_AMOSTRA = "🧪 Incluir amostra pequena (só lucro positivo)"
     B_DESC = "🚫 Mostrar descartados"
-    escolhidos = c3.pills("Filtros", [B_AMOSTRA, B_TEORIA, B_DESC],
+    escolhidos = c3.pills("Filtros", [B_AMOSTRA, B_DESC],
                           selection_mode="multi", key="ef_filtros",
                           label_visibility="collapsed") or []
     com_aviso = B_AMOSTRA in escolhidos
-    so_teoria = B_TEORIA in escolhidos
     ver_desc = B_DESC in escolhidos
 
     prox, hist_ap, por_liga = [], [], []
@@ -206,22 +201,18 @@ def render(carregar, codigos, fx, hoje, odds_fn, teoria=None, aprov_um_tempo=Non
         if fx.empty:
             continue
         for r in fx[(fx["Div"] == cod) & (fx["data"].dt.normalize() >= hoje)].itertuples():
-            teo = _teoria(teoria, cod, r.data.date())
-            lado = "Casa" if r.OH <= r.OA else "Visit."      # SEMPRE o favorito
-            lado_t = _lado_teoria(teo)                       # lado que a Teoria aponta
+            lado = "Casa" if r.OH <= r.OA else "Visit."
             of, oz = (r.OH, r.OA) if lado == "Casa" else (r.OA, r.OH)
             time = r.HomeTeam if lado == "Casa" else r.AwayTeam
             uc, uv = odds_fn(r.OH, r.OD, r.OA, r.OO, r.OU, f1=f1)
             hora = getattr(r, "Time", "")
             prox.append({"_d": r.data, "_odd": of > odd_max, "_h": "" if pd.isna(hora) else hora,
-                         "_sem_teo": lado_t is None,
-                         "_contra": lado_t is not None and lado_t != lado,
                          "Data": f"{r.data:%d/%m/%Y}", "Liga": codigos[cod],
                          "Mandante": r.HomeTeam, "Visitante": r.AwayTeam, "Favorito": time,
                          "Lado": lado, "Odd fav.": of, "Odd zebra": oz,
                          "Odd 1º/2º": uc if lado == "Casa" else uv,
                          **filtro2(h, time, lado, of, oz),
-                         "Teoria": teo})
+                         "Teoria": _teoria(teoria, cod, r.data.date())})
 
     # ---------- VISÍVEL ----------
     _sec("🎯 Jogos que se encaixam", "#ec4899")
@@ -230,19 +221,20 @@ def render(carregar, codigos, fx, hoje, odds_fn, teoria=None, aprov_um_tempo=Non
     if pj.empty:
         st.info("Nenhum próximo jogo encontrado.")
     else:
-        ok = [ST_OK] + ([ST_POUCO] if com_aviso else [])
+        # FILTRO 2: lucrativo (amostra pequena só entra com o botão ligado E lucro > 0)
+        lucro_ok = (pj["Status"].eq(ST_OK)
+                    | (com_aviso & pj["Status"].eq(ST_POUCO) & (pj["Lucro (u)"] > 0)))
+        # FILTRO 3: Teoria obrigatória e do mesmo lado do favorito
+        sem_teo = pj["Teoria"].eq("—")
+        contra = ~sem_teo & ~pj.apply(lambda x: _teoria_bate(x["Teoria"], x["Lado"]), axis=1)
         pj["Motivo"] = np.select(
-            [pj["_odd"],                      # 1) odd do favorito
-             ~pj["Status"].isin(ok),          # 2) favorito lucrativo
-             pj["_sem_teo"],                  # 3a) Teoria sem previsão
-             pj["_contra"]],                  # 3b) Teoria no lado contrário
+            [pj["_odd"], ~lucro_ok, sem_teo, contra],
             ["Odd do favorito acima do máximo",
-             "Status: " + pj["Status"],
+             "Não lucrativo: " + pj["Status"],
              "Teoria sem previsão 1º/2º",
              "Teoria aponta o lado contrário"],
             default="")
         pj = pj.sort_values("_d")
-
         aprov, desc = pj[pj["Motivo"] == ""], pj[pj["Motivo"] != ""]
         n_uni = int(aprov["Teoria"].astype(str).str.contains("✅").sum())
         st.markdown(
@@ -252,12 +244,8 @@ def render(carregar, codigos, fx, hoje, odds_fn, teoria=None, aprov_um_tempo=Non
             f'<div class="et-kpi" style="--c:#4ade80"><span>Unânimes ✅</span><b>{n_uni}</b></div>'
             f'<div class="et-kpi" style="--c:#f87171"><span>Descartados</span><b>{len(desc)}</b></div>'
             '</div>', unsafe_allow_html=True)
-        with st.expander("🔍 Quantos entram e por quê"):
-            st.write(f"**Entram:** {len(aprov)} · **Ficam de fora:** {len(desc)}")
-            if not desc.empty:
-                st.write(desc["Motivo"].value_counts())
         if aprov.empty:
-            st.info("Nenhum próximo jogo passou nos filtros.")
+            st.info("Nenhum próximo jogo passou nos 3 filtros.")
         else:
             _cards_prox(aprov)
         if ver_desc and not desc.empty:
