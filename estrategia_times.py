@@ -124,6 +124,9 @@ def render(carregar, codigos, fx, hoje, odds_fn, teoria=None, aprov_um_tempo=Non
         return
 
     h = pd.concat(hist_ap)
+    st.write("Aprovadas:", aprov_um_tempo)
+    st.write("Ligas no histórico:", h["Liga"].unique().tolist())
+    st.write("Lados no histórico:", h["Lado"].unique().tolist())
 
     # Filtro: só ligas aprovadas pela Teoria no 1º/2º e no lado previsto (Casa/Visitante)
     if aprov_um_tempo:
