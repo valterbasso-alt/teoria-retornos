@@ -157,7 +157,7 @@ def render(carregar, codigos, fx, hoje, odds_fn, teoria=None, aprov_um_tempo=Non
                     "odds 1º/2º por Poisson calibrado · green = odd × 0,95 − 1 · red = −1 · "
                     "✅ = unânime na Teoria dos Retornos")
             
-        _, c1, c2, c3, _ = st.columns([1, 2, 3, 2.5, 1])
+    _, c1, c2, c3, _ = st.columns([1, 2, 3, 2.5, 1])
     odd_max = c1.slider("Odd máxima do favorito", 1.10, 2.15, 2.00, 0.05, key="ef_odd")
     ligas_sel = c2.multiselect("Ligas", list(codigos), format_func=codigos.get,
                                placeholder="Todas as ligas", key="ef_ligas")
