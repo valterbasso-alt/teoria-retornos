@@ -1200,18 +1200,17 @@ with sec7:
         [antigas_seguro(c, TEMP_ANTIGAS), atual(c, TEMP_ATUAL)],
         ignore_index=True)
 
-    # Filtro 3: liga a Teoria dos Retornos à estratégia
+        # Filtro 3: liga a Teoria dos Retornos à estratégia
     teoria = {}
     for chave, (_, _, cod, m) in ligas.items():
         r = RES[chave]
         s = status_teoria(r)
         if s != "—":
-            k = (cod, pd.Timestamp(r["alvo"]).date())
-            teoria.setdefault(k, []).append(f"{s[0]} {CURTO[m]}: {curto(m, r['prev'])}")
-    teoria = {k: " | ".join(v) for k, v in teoria.items()}
-    st.write({f"{c} | {d}": v for (c, d), v in teoria.items()})   # temporária
-
+            teoria.setdefault(cod, []).append(f"{s[0]} {CURTO[m]}: {curto(m, r['prev'])}")
+    dias = [(pd.Timestamp(HOJE) + pd.Timedelta(days=i)).date() for i in range(8)]
+    teoria = {(c, d): " | ".join(v) for c, v in teoria.items() for d in dias}
 
     estrategia_times.render(carregar_jogos, CODIGOS, fx, HOJE, odds_um_tempo, teoria=teoria)
+
 
 
