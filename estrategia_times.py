@@ -130,10 +130,13 @@ def render(carregar, codigos, fx=None, hoje=None, odds_um_tempo=None,
     teoria, aprov = teoria or {}, aprov_um_tempo or {}
     hoje = hoje if hoje is not None else pd.Timestamp.now().normalize()
     st.markdown(CSS, unsafe_allow_html=True)
-    st.markdown('<div class="et-hero"><h2>⚽ Favorito ganha um dos tempos</h2>'
-                '<p>Back no favorito (menor odd 1X2) para vencer o 1º <b>ou</b> o 2º tempo · '
-                'stake 100 · odds 1º/2º estimadas por Poisson · ✅ = aprovado pela Teoria dos Retornos</p></div>',
+    st.markdown('<div class="et-hero"><h2>⚽ Favorito ganha um dos tempos</h2></div>',
                 unsafe_allow_html=True)
+    with st.expander("ℹ️ Legenda"):
+        st.markdown("- **★** favorito (menor odd 1X2)\n"
+                    "- **Back** no favorito para vencer o 1º **ou** o 2º tempo · stake 100\n"
+                    "- **Odd 1º/2º** estimada por Poisson\n"
+                    "- **✅ APROVADO** = sinal da Teoria dos Retornos")
 
     c1, c2, c3 = st.columns([2, 2, 1])
     with c1:
