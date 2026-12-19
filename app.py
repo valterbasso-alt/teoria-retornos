@@ -808,11 +808,15 @@ with st.sidebar:
 
 UNAN = [u for u in UNAN if u[2] in f_merc and (not f_liga or CODIGOS[u[1]] in f_liga)]
 
+DIAS_RODADA = 3
+
 def jogos_rodada(cods):
     if fx.empty:
         return fx
     j = fx[fx["Div"].isin(cods)].copy()
-    return j[j["data"].dt.normalize() == pd.to_datetime(j["Div"].map(PROX))]
+    ini = pd.to_datetime(j["Div"].map(PROX))
+    d = j["data"].dt.normalize()
+    return j[(d >= ini) & (d <= ini + pd.Timedelta(days=DIAS_RODADA))]
 
 # ---------- BARRA LATERAL: RESUMO, DESEMPENHO, LEGENDA ----------
 with st.sidebar:
@@ -1075,7 +1079,9 @@ with sec3:
             prevs[cod][m] = RES[chave]["prev"]
         t = fx.copy()
         t["Liga"] = t["Div"].map(CODIGOS)
-        t = t[t["data"].dt.normalize() == pd.to_datetime(t["Div"].map(PROX))]
+        ini = pd.to_datetime(t["Div"].map(PROX))
+        dt_n = t["data"].dt.normalize()
+        t = t[(dt_n >= ini) & (dt_n <= ini + pd.Timedelta(days=DIAS_RODADA))]
         rot_m = {M_UT: "Prev. 1º/2º", M_JT: "Prev. FT", M_OV: "Prev. Gols"}
         for m in MERCADOS:
             t[rot_m[m]] = t["Div"].map(lambda c, m=m: curto(m, prevs.get(c, {}).get(m, "—")))
@@ -1201,7 +1207,7 @@ with sec7:
         s = status_teoria(r)
         if s != "—":
             k = (cod, pd.Timestamp(r["alvo"]).date())
-            teoria.setdefault(k, []).append(f"{s} {CURTO[m]}: {curto(m, r['prev'])}")
+            teoria.setdefault(k, []).append(f"{s[0]} {CURTO[m]}: {curto(m, r['prev'])}")
     teoria = {k: " | ".join(v) for k, v in teoria.items()}
 
     estrategia_times.render(carregar_jogos, CODIGOS, fx, HOJE, odds_um_tempo, teoria=teoria)
