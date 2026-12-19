@@ -1200,17 +1200,22 @@ with sec7:
         [antigas_seguro(c, TEMP_ANTIGAS), atual(c, TEMP_ATUAL)],
         ignore_index=True)
 
-        # Filtro 3: liga a Teoria dos Retornos à estratégia
+           # Filtro 3: liga a Teoria dos Retornos à estratégia
     teoria = {}
+    aprov_um_tempo = {}   # ligas aprovadas só no mercado 1º/2º (para o resumo histórico)
     for chave, (_, _, cod, m) in ligas.items():
         r = RES[chave]
         s = status_teoria(r)
         if s != "—":
             teoria.setdefault(cod, []).append(f"{s[0]} {CURTO[m]}: {curto(m, r['prev'])}")
+        if CURTO[m] == "1º/2º" and s.startswith("✅"):
+            aprov_um_tempo[cod] = curto(m, r['prev'])   # ex.: "Casa → 1º/2º"
+
     dias = [(pd.Timestamp(HOJE) + pd.Timedelta(days=i)).date() for i in range(8)]
     teoria = {(c, d): " | ".join(v) for c, v in teoria.items() for d in dias}
 
-    estrategia_times.render(carregar_jogos, CODIGOS, fx, HOJE, odds_um_tempo, teoria=teoria)
+    estrategia_times.render(carregar_jogos, CODIGOS, fx, HOJE, odds_um_tempo,
+                            teoria=teoria, aprov_um_tempo=aprov_um_tempo)
 
 
 
