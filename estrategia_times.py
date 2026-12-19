@@ -205,17 +205,17 @@ def render(carregar, codigos, fx, hoje, odds_fn, teoria=None, aprov_um_tempo=Non
 
         if fx.empty:
             continue
-        for r in fx[(fx["Div"] == cod) & (fx["data"].dt.normalize() >= hoje)].itertuples():
+            for r in fx[(fx["Div"] == cod) & (fx["data"].dt.normalize() >= hoje)].itertuples():
             teo = _teoria(teoria, cod, r.data.date())
-            lado_fav = "Casa" if r.OH <= r.OA else "Visit."
-            lado_t = _lado_teoria(teo)
-            lado = lado_t or lado_fav            # Teoria manda no lado
+            lado = "Casa" if r.OH <= r.OA else "Visit."      # SEMPRE o favorito
+            lado_t = _lado_teoria(teo)                       # lado que a Teoria aponta
             of, oz = (r.OH, r.OA) if lado == "Casa" else (r.OA, r.OH)
             time = r.HomeTeam if lado == "Casa" else r.AwayTeam
             uc, uv = odds_fn(r.OH, r.OD, r.OA, r.OO, r.OU, f1=f1)
             hora = getattr(r, "Time", "")
             prox.append({"_d": r.data, "_odd": of > odd_max, "_h": "" if pd.isna(hora) else hora,
-                         "_contra": lado_t is not None and lado_t != lado_fav,
+                         "_sem_teo": lado_t is None,
+                         "_contra": lado_t is not None and lado_t != lado,
                          "Data": f"{r.data:%d/%m/%Y}", "Liga": codigos[cod],
                          "Mandante": r.HomeTeam, "Visitante": r.AwayTeam, "Favorito": time,
                          "Lado": lado, "Odd fav.": of, "Odd zebra": oz,
@@ -230,18 +230,19 @@ def render(carregar, codigos, fx, hoje, odds_fn, teoria=None, aprov_um_tempo=Non
     if pj.empty:
         st.info("Nenhum próximo jogo encontrado.")
     else:
-             ok = [ST_OK] + ([ST_POUCO] if com_aviso else [])
-        teo = pj["Teoria"].astype(str)
-        sem_teoria = teo == "—"
-        lado_ok = pd.Series([f"{l} →" in t for l, t in zip(pj["Lado"], teo)], index=pj.index)
+        ok = [ST_OK] + ([ST_POUCO] if com_aviso else [])
         pj["Motivo"] = np.select(
-            [pj["_odd"] & pj["_contra"], pj["_odd"],
-             ~pj["Status"].isin(ok), sem_teoria, ~lado_ok],
-            ["Teoria aponta o azarão (odd acima do máximo)", "Odd acima do máximo",
-             "Status: " + pj["Status"], "Teoria sem previsão 1º/2º",
+            [pj["_odd"],                      # 1) odd do favorito
+             ~pj["Status"].isin(ok),          # 2) favorito lucrativo
+             pj["_sem_teo"],                  # 3a) Teoria sem previsão
+             pj["_contra"]],                  # 3b) Teoria no lado contrário
+            ["Odd do favorito acima do máximo",
+             "Status: " + pj["Status"],
+             "Teoria sem previsão 1º/2º",
              "Teoria aponta o lado contrário"],
             default="")
         pj = pj.sort_values("_d")
+
         aprov, desc = pj[pj["Motivo"] == ""], pj[pj["Motivo"] != ""]
         n_uni = int(aprov["Teoria"].astype(str).str.contains("✅").sum())
         st.markdown(
