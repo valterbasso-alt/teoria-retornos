@@ -16,6 +16,18 @@ FMT = {"Odd fav.": "{:.2f}", "Odd zebra": "{:.2f}", "Odd 1º/2º": "{:.2f}", "Ac
 COLS = {"Teoria": st.column_config.TextColumn("Teoria", width="large"),
         "Motivo": st.column_config.TextColumn("Motivo", width="medium")}
 
+# ---------- SÓ VISUAL ----------
+CSS = """
+<style>
+div[data-testid="stMetric"]{background:#0f172a;border:1px solid #1e293b;border-radius:12px;
+  padding:12px 16px;}
+div[data-testid="stMetricLabel"] p{font-size:.85rem;color:#94a3b8;}
+div[data-testid="stMetricValue"]{font-size:1.6rem;font-weight:700;}
+div[data-testid="stDataFrame"]{border:1px solid #1e293b;border-radius:10px;overflow:hidden;}
+h3{margin-top:1.2rem !important;}
+</style>
+"""
+
 
 def _teoria(teoria, cod, d):
     """Teoria vale para todos os jogos da rodada da liga (data analisada até +DIAS_RODADA).
@@ -62,16 +74,18 @@ def filtro2(h, time, lado, odd_fav, odd_zeb):
 def render(carregar, codigos, fx, hoje, odds_fn, teoria=None, aprov_um_tempo=None):
     teoria = teoria or {}
     aprov_um_tempo = aprov_um_tempo or {}
+    st.markdown(CSS, unsafe_allow_html=True)
     with st.expander("ℹ️ Legenda"):
         st.caption("Aposta no **favorito** (menor odd 1X2) para **ganhar o 1º ou o 2º tempo**. "
                    "Odds pelo Poisson calibrado por liga · green = odd × 0,95 − 1 · red = −1.")
-    c1, c2, c3, c4, c5 = st.columns([2, 3, 2, 2, 2])
-    odd_max = c1.slider("Odd máxima do favorito", 1.10, 2.15, 2.00, 0.05, key="ef_odd")
-    ligas_sel = c2.multiselect("Ligas", list(codigos), format_func=codigos.get,
-                               placeholder="Todas as ligas", key="ef_ligas")
-    com_aviso = c3.toggle("Incluir ⚠️ amostra insuficiente", key="ef_amostra")
-    so_teoria = c4.toggle("Só aprovados pela Teoria", key="ef_teoria")
-    ver_desc = c5.toggle("Mostrar descartados", key="ef_desc")
+    with st.container(border=True):
+        c1, c2, c3, c4, c5 = st.columns([2, 3, 2, 2, 2])
+        odd_max = c1.slider("Odd máxima do favorito", 1.10, 2.15, 2.00, 0.05, key="ef_odd")
+        ligas_sel = c2.multiselect("Ligas", list(codigos), format_func=codigos.get,
+                                   placeholder="Todas as ligas", key="ef_ligas")
+        com_aviso = c3.toggle("Incluir ⚠️ amostra insuficiente", key="ef_amostra")
+        so_teoria = c4.toggle("Só aprovados pela Teoria", key="ef_teoria")
+        ver_desc = c5.toggle("Mostrar descartados", key="ef_desc")
 
     prox, hist_ap, por_liga = [], [], []
     for cod in ligas_sel or list(codigos):
@@ -127,8 +141,11 @@ def render(carregar, codigos, fx, hoje, odds_fn, teoria=None, aprov_um_tempo=Non
             default="")
         pj = pj.sort_values("_d").drop(columns=["_d", "_odd"])
         aprov, desc = pj[pj["Motivo"] == ""].drop(columns="Motivo"), pj[pj["Motivo"] != ""]
-        st.caption(f"{len(pj)} jogos analisados · {len(aprov)} aprovados · {len(desc)} descartados · "
-                   "linha verde = unânime e bate com o histórico (✅)")
+        m1, m2, m3 = st.columns(3)
+        m1.metric("📋 Analisados", len(pj))
+        m2.metric("✅ Aprovados", len(aprov))
+        m3.metric("🚫 Descartados", len(desc))
+        st.caption("🟩 Linha verde = unânime e bate com o histórico (✅)")
         if aprov.empty:
             st.info("Nenhum próximo jogo passou nos filtros.")
         else:
@@ -140,6 +157,7 @@ def render(carregar, codigos, fx, hoje, odds_fn, teoria=None, aprov_um_tempo=Non
                          use_container_width=True, column_config=COLS)
 
     # ---------- ESCONDIDO ----------
+    st.divider()
     if not hist_ap or not st.toggle("Mostrar resumo e histórico", key="ef_mais"):
         return
 
