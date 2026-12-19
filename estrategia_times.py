@@ -12,36 +12,56 @@ FMT = {"Odd fav.": "{:.2f}", "Odd zebra": "{:.2f}", "Odd 1º/2º": "{:.2f}", "Ac
        "Lucro (u)": "{:+.2f}", "ROI %": "{:+.1f}", "% gols 1º T": "{:.1f}"}
 
 CSS = """<style>
-[data-baseweb="tab-highlight"]{background:#7c5cff!important}
-.stSlider [role="slider"]{background:#7c5cff!important;border-color:#7c5cff!important;box-shadow:0 0 0 4px rgba(124,92,255,.2)!important}
-.stSlider [data-testid="stThumbValue"]{color:#a78bfa!important;font-weight:700}
-div[data-testid="stVerticalBlockBorderWrapper"]:has(.pj-flt){background:var(--surface);border-radius:16px!important;border-color:var(--border)!important;padding:4px 6px}
-.pj-flt{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:700;margin-bottom:-6px}
-.pj-tt{font-size:22px;font-weight:800;color:var(--text);margin:6px 0 2px}
-.pj-sub{font-size:13px;color:var(--muted);margin-bottom:10px}
-.pj-kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:14px 0 18px}
-.pj-kpi{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:14px 18px}
-.pj-kpi span{display:block;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
-.pj-kpi b{display:block;font-size:28px;font-weight:800;margin-top:4px;color:var(--text)}
-.pj-g{background:var(--surface);border:1px solid var(--border);border-radius:14px;margin-bottom:14px;overflow:hidden}
-.pj-gh{display:flex;justify-content:space-between;padding:12px 16px;font-weight:700;font-size:14px;color:var(--text);border-bottom:1px solid var(--border)}
-.pj-gh small{color:var(--muted);font-weight:500}
-.pj-r{display:grid;grid-template-columns:64px 1fr 80px 80px 80px 70px 160px;align-items:center;gap:8px;padding:10px 16px;border-left:4px solid transparent;border-bottom:1px solid var(--border)}
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+.pj *{font-family:'Inter',sans-serif}
+[data-baseweb="tab-highlight"]{background:#8b5cf6!important}
+/* HERO */
+.pj-hero{position:relative;overflow:hidden;border-radius:20px;padding:28px 30px;margin:6px 0 18px;
+ background:radial-gradient(1200px 300px at 0% 0%,rgba(139,92,246,.35),transparent 60%),
+ radial-gradient(800px 300px at 100% 100%,rgba(34,211,238,.18),transparent 60%),#11112a;
+ border:1px solid rgba(139,92,246,.35);box-shadow:0 20px 50px -20px rgba(139,92,246,.45)}
+.pj-tag{display:inline-flex;gap:6px;align-items:center;font-size:11px;font-weight:700;letter-spacing:.12em;
+ color:#c4b5fd;background:rgba(139,92,246,.15);border:1px solid rgba(139,92,246,.4);border-radius:999px;padding:4px 10px}
+.pj-dot{width:7px;height:7px;border-radius:50%;background:#22c55e;box-shadow:0 0 8px #22c55e}
+.pj-hero h2{margin:12px 0 4px!important;font-size:30px!important;font-weight:800!important;color:#fff!important;letter-spacing:-.02em}
+.pj-hero h2 em{font-style:normal;background:linear-gradient(90deg,#a78bfa,#22d3ee);-webkit-background-clip:text;color:transparent}
+.pj-hero p{margin:0;color:#a1a1c2;font-size:14px}
+.pj-hs{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:22px}
+.pj-h{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:14px;padding:14px 16px}
+.pj-h span{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#8b8bb0;font-weight:600}
+.pj-h b{display:block;font-size:30px;font-weight:800;color:#fff;margin-top:2px}
+.pj-h.v b{color:#4ade80}
+/* FILTROS */
+div[data-testid="stVerticalBlockBorderWrapper"]:has(.pj-flt){background:#11112a;border:1px solid #23233f!important;border-radius:16px!important}
+.pj-flt{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#8b8bb0;font-weight:700}
+div[data-baseweb="select"]>div{background:#0d0d20!important;border-color:#2a2a48!important;border-radius:10px!important}
+div[data-testid="stPopover"] button{background:linear-gradient(135deg,#8b5cf6,#6366f1)!important;color:#fff!important;border:none!important;border-radius:10px!important;font-weight:600!important}
+div[role="radiogroup"]{gap:8px}
+div[role="radiogroup"] label{background:#11112a;border:1px solid #23233f;border-radius:999px;padding:6px 14px!important;margin:0!important}
+div[role="radiogroup"] label:has(input:checked){background:rgba(139,92,246,.18);border-color:#8b5cf6}
+div[role="radiogroup"] label>div:first-child{display:none}
+/* LISTA */
+.pj-g{background:#11112a;border:1px solid #23233f;border-radius:16px;margin:14px 0;overflow:hidden}
+.pj-gh{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;font-weight:700;font-size:14px;color:#fff;
+ background:linear-gradient(90deg,rgba(139,92,246,.12),transparent);border-bottom:1px solid #23233f}
+.pj-gh small{color:#8b8bb0;font-weight:500;background:#0d0d20;border-radius:999px;padding:3px 10px}
+.pj-r{display:grid;grid-template-columns:60px 1fr 78px 78px 78px 64px 150px;align-items:center;gap:8px;padding:12px 18px;
+ border-left:3px solid transparent;border-bottom:1px solid #1c1c36;transition:background .15s}
 .pj-r:last-child{border-bottom:none}
-.pj-r:hover{background:var(--hover)}
-.pj-r.ok{border-left-color:#22c55e}
-.pj-r.dc{opacity:.65}
-.pj-dt{font-size:12px;color:var(--muted);line-height:1.35}
-.pj-tm{font-size:14px;line-height:1.6;color:var(--text)}
-.pj-tm .f{font-weight:700}
+.pj-r:hover{background:rgba(139,92,246,.06)}
+.pj-r.ok{border-left-color:#22c55e}.pj-r.dc{opacity:.55}
+.pj-dt{font-size:12px;color:#8b8bb0;line-height:1.35}.pj-dt b{color:#fff;font-size:14px}
+.pj-tm{font-size:14px;line-height:1.7;color:#c9c9e0}.pj-tm .f{font-weight:700;color:#fff}
 .pj-pl{text-align:center}
-.pj-pl small{display:block;font-size:10px;color:var(--muted);text-transform:uppercase;margin-bottom:2px}
-.pj-pl b{display:inline-block;background:var(--head);border:1px solid var(--border);border-radius:8px;padding:3px 10px;font-size:13px;color:var(--text)}
-.pj-st{justify-self:end;font-size:11px;font-weight:700;border-radius:999px;padding:4px 10px;text-align:center}
-.pj-st.ok{background:rgba(34,197,94,.15);color:#22c55e}
-.pj-st.ap{background:rgba(124,92,255,.15);color:#a78bfa}
-.pj-st.dc{background:rgba(239,68,68,.12);color:#f87171}
-@media(max-width:800px){.pj-r{grid-template-columns:52px 1fr 64px 110px}.pj-x{display:none}}
+.pj-pl small{display:block;font-size:10px;color:#8b8bb0;text-transform:uppercase;letter-spacing:.06em;margin-bottom:3px}
+.pj-pl b{display:inline-block;min-width:52px;background:#0d0d20;border:1px solid #2a2a48;border-radius:8px;padding:4px 8px;font-size:13px;color:#fff}
+.pj-pl.hi b{background:rgba(139,92,246,.18);border-color:#8b5cf6;color:#ddd6fe}
+.pj-st{justify-self:end;font-size:11px;font-weight:700;border-radius:999px;padding:5px 11px;text-align:center}
+.pj-st.ok{background:rgba(34,197,94,.14);color:#4ade80;border:1px solid rgba(34,197,94,.35)}
+.pj-st.ap{background:rgba(139,92,246,.14);color:#c4b5fd;border:1px solid rgba(139,92,246,.35)}
+.pj-st.dc{background:rgba(239,68,68,.1);color:#fca5a5;border:1px solid rgba(239,68,68,.25)}
+@media(max-width:800px){.pj-hs{grid-template-columns:1fr 1fr 1fr}.pj-h b{font-size:22px}
+ .pj-r{grid-template-columns:48px 1fr 64px 104px}.pj-x{display:none}}
 </style>"""
 
 NOME_COD = {
@@ -60,18 +80,16 @@ NOME_COD = {
 
 EXPLICA = """
 **Como funciona**
+- Apostamos no **favorito** (menor odd do jogo).
+- Mercado: **ganhar o 1º OU o 2º tempo**.
+- Odds calculadas pelo **modelo de Poisson**, ajustado por liga.
 
-- Apostamos no **favorito** do jogo (o time com a menor odd).
-- O mercado é **ganhar o 1º OU o 2º tempo**: basta vencer um dos dois tempos.
-- As odds são calculadas pelo **modelo de Poisson**, ajustado para cada liga.
+**Quando o jogo é aprovado**
+1. Odd do favorito **abaixo do máximo**.
+2. Time **lucrativo** no histórico em jogos parecidos.
+3. *(Opcional)* Liga aprovada pela **Teoria dos Retornos**.
 
-**Como o jogo é aprovado**
-
-1. A odd do favorito tem que estar **abaixo do máximo** escolhido.
-2. No histórico, o time precisa ter sido **lucrativo** em jogos parecidos (mesmo mando e odds na mesma faixa).
-3. *(Opcional)* A **Teoria dos Retornos** precisa aprovar a liga.
-
-**Conta do lucro:** green = odd × 0,95 − 1 · red = −1
+**Lucro:** green = odd × 0,95 − 1 · red = −1
 """
 
 
@@ -120,6 +138,18 @@ def _o(v):
         return str(v)
 
 
+def _hero(n=0, ap=0, dc=0):
+    return ('<div class="pj pj-hero">'
+            '<span class="pj-tag"><span class="pj-dot"></span>ESTRATÉGIA AO VIVO</span>'
+            '<h2>Favorito <em>vence um dos tempos</em></h2>'
+            '<p>Jogos da rodada que passaram em todos os filtros da estratégia.</p>'
+            '<div class="pj-hs">'
+            f'<div class="pj-h"><span>Analisados</span><b>{n}</b></div>'
+            f'<div class="pj-h v"><span>Aprovados</span><b>{ap}</b></div>'
+            f'<div class="pj-h"><span>Descartados</span><b>{dc}</b></div>'
+            '</div></div>')
+
+
 def _cartoes(df):
     blocos = []
     for liga, gl in df.groupby("Liga", sort=False):
@@ -137,18 +167,18 @@ def _cartoes(df):
             elif bate:
                 cl, selo = "ok", '<div class="pj-st ok">✅ Bate histórico</div>'
             else:
-                cl, selo = "", '<div class="pj-st ap">Aprovado</div>'
+                cl, selo = "", '<div class="pj-st ap">✓ Aprovado</div>'
             dt = str(r["Data"])
             linhas.append(
                 f'<div class="pj-r {cl}">'
-                f'<div class="pj-dt">{dt[:5]}<br>{dt[6:]}</div>'
+                f'<div class="pj-dt"><b>{dt[:5]}</b><br>{dt[6:]}</div>'
                 f'<div class="pj-tm">{m}<br>{v}</div>'
                 f'<div class="pj-pl pj-x"><small>Odd fav.</small><b>{_o(r["Odd fav."])}</b></div>'
                 f'<div class="pj-pl pj-x"><small>Zebra</small><b>{_o(r["Odd zebra"])}</b></div>'
-                f'<div class="pj-pl"><small>1º/2º</small><b>{_o(r["Odd 1º/2º"])}</b></div>'
+                f'<div class="pj-pl hi"><small>1º/2º</small><b>{_o(r["Odd 1º/2º"])}</b></div>'
                 f'<div class="pj-pl pj-x"><small>Faixa</small><b>{r.get("Jogos na faixa", "—")}</b></div>'
                 f'{selo}</div>')
-        blocos.append(f'<div class="pj-g"><div class="pj-gh">{_esc(str(liga))}'
+        blocos.append(f'<div class="pj pj-g"><div class="pj-gh">⚽ {_esc(str(liga))}'
                       f'<small>{len(gl)} jogos</small></div>{"".join(linhas)}</div>')
     st.markdown("".join(blocos), unsafe_allow_html=True)
 
@@ -157,21 +187,18 @@ def render(carregar, codigos, fx, hoje, odds_fn, teoria=None, aprov_um_tempo=Non
     teoria = teoria or {}
     aprov_um_tempo = aprov_um_tempo or {}
     st.markdown(CSS, unsafe_allow_html=True)
+    topo = st.empty()
+    topo.markdown(_hero(), unsafe_allow_html=True)
 
-    # ---------- TÍTULO + BOTÃO DE EXPLICAÇÃO ----------
-    a, b = st.columns([3, 1], vertical_alignment="center")
-    a.markdown('<div class="pj-tt">🎯 Favorito ganha um dos tempos</div>'
-               '<div class="pj-sub">Próximos jogos que passam nos filtros da estratégia</div>',
-               unsafe_allow_html=True)
-    with b:
-        caixa = st.popover("ℹ️ Entenda a estratégia", use_container_width=True) \
-            if hasattr(st, "popover") else st.expander("ℹ️ Entenda a estratégia")
-        with caixa:
-            st.markdown(EXPLICA)
-
-    # ---------- PAINEL DE FILTROS ----------
+    # ---------- FILTROS ----------
     with st.container(border=True):
-        st.markdown('<div class="pj-flt">Filtros</div>', unsafe_allow_html=True)
+        a, b = st.columns([3, 1], vertical_alignment="center")
+        a.markdown('<div class="pj-flt">⚙️ Filtros</div>', unsafe_allow_html=True)
+        with b:
+            caixa = st.popover("ℹ️ Entenda a estratégia", use_container_width=True) \
+                if hasattr(st, "popover") else st.expander("ℹ️ Entenda a estratégia")
+            with caixa:
+                st.markdown(EXPLICA)
         c1, c2 = st.columns([1, 1.3])
         odd_max = c1.slider("Odd máxima do favorito", 1.10, 2.15, 2.00, 0.05, key="ef_odd")
         ligas_sel = c2.multiselect("Ligas", list(codigos), format_func=codigos.get,
@@ -223,16 +250,10 @@ def render(carregar, codigos, fx, hoje, odds_fn, teoria=None, aprov_um_tempo=Non
             default="")
         pj = pj.sort_values("_d").drop(columns=["_d", "_odd"])
         aprov, desc = pj[pj["Motivo"] == ""], pj[pj["Motivo"] != ""]
+        topo.markdown(_hero(len(pj), len(aprov), len(desc)), unsafe_allow_html=True)
 
-        st.markdown(
-            '<div class="pj-kpis">'
-            f'<div class="pj-kpi"><span>Analisados</span><b>{len(pj)}</b></div>'
-            f'<div class="pj-kpi"><span>Aprovados</span><b style="color:#22c55e">{len(aprov)}</b></div>'
-            f'<div class="pj-kpi"><span>Descartados</span><b>{len(desc)}</b></div>'
-            '</div>', unsafe_allow_html=True)
-
-        ver = st.radio("Mostrar", [f"Aprovados {len(aprov)}", f"Descartados {len(desc)}",
-                                   f"Todos {len(pj)}"],
+        ver = st.radio("Mostrar", [f"Aprovados · {len(aprov)}", f"Descartados · {len(desc)}",
+                                   f"Todos · {len(pj)}"],
                        horizontal=True, label_visibility="collapsed", key="pj_ver")
         alvo = aprov if ver.startswith("Aprov") else desc if ver.startswith("Desc") else pj
         if alvo.empty:
