@@ -115,9 +115,9 @@ def cor_pct(v):   # verde ≥ 50 · amarelo 40–49 · vermelho < 40
     return "#16a34a" if v >= 50 else ("#eab308" if v >= 40 else "#dc2626")
 
 TEMAS = {
-    "escuro": dict(bg="#0f172a", surface="#1e293b", head="#0b1220", text="#e2e8f0",
-                   muted="#94a3b8", border="#334155", band0="#1e293b", band1="#162033",
-                   hover="#2b3d5c", accent="#22c55e", inp="#0f172a", hl="#14532d"),
+    "escuro": dict(bg="#0b0b1f", surface="#14142e", head="#101026", text="#e8e8f5",
+                   muted="#8b8bb0", border="#26264d", band0="#14142e", band1="#18183a",
+                   hover="#22224a", accent="#7c5cff", inp="#101026", hl="#1f3d2e"),
     "claro": dict(bg="#f1f5f9", surface="#ffffff", head="#e2e8f0", text="#0f172a",
                   muted="#475569", border="#cbd5e1", band0="#ffffff", band1="#e9eef5",
                   hover="#bfdbfe", accent="#2563eb", inp="#ffffff", hl="#bbf7d0"),
@@ -132,7 +132,7 @@ CSS = """
 .stApp {background:var(--bg); color:var(--text);}
 
 /* ================= BARRA LATERAL (260px · margens 16px · base 8px) ================= */
-:root {--sb-acc:#3b82f6; --sb-card:rgba(127,127,127,.07); --sb-r:8px;}
+:root {--sb-acc:#7c5cff; --sb-card:rgba(127,127,127,.07); --sb-r:8px;}
 [data-testid="stSidebar"] {background:var(--surface); border-right:1px solid var(--border);}
 [data-testid="stSidebar"] > div:first-child {width:280px;}
 [data-testid="stSidebarCollapseButton"] {display:flex !important; opacity:1 !important;}
