@@ -111,17 +111,20 @@ def _teoria(teoria, cod, d):
     Mostra só os itens do mercado 1º/2º (sem FT)."""
     for (c, dt), v in teoria.items():
         if c == cod and dt <= d <= dt + timedelta(days=DIAS_RODADA):
-            itens = v if isinstance(v, (list, tuple)) else str(v).split(" · ")
-            itens = [str(i) for i in itens if "1º/2º" in str(i)]
+            if isinstance(v, (list, tuple)):
+                itens = [str(i) for i in v]
+            else:
+                itens = str(v).replace(" · ", " | ").split(" | ")
+            itens = [i.strip() for i in itens if "1º/2º" in i]
             if itens:
-                return " · ".join(itens)
+                return " | ".join(itens)
     return "—"
 
 
 def _lado_teoria(teo):
     """Lado apontado pela Teoria no 1º/2º: 'Casa', 'Visit.' ou None."""
     t = str(teo)
-    c, v = "Casa" in t, "Visit." in t
+    c, v = "Casa" in t, "Visit" in t      # pega "Visit." e "Visitante"
     return "Casa" if c and not v else ("Visit." if v and not c else None)
 
 
