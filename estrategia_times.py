@@ -1,21 +1,22 @@
+from datetime import timedelta
 import numpy as np, pandas as pd, streamlit as st
 
 DESC, MIN_J, D_FAV, D_ZEB = 0.95, 10, 0.15, 0.10
+DIAS_RODADA = 3
 LADO = {"Casa":   ("HomeTeam", "OH", "OA", "HTHG", "HTAG", "FTHG", "FTAG", "Odd Casa UT"),
         "Visit.": ("AwayTeam", "OA", "OH", "HTAG", "HTHG", "FTAG", "FTHG", "Odd Vis UT")}
 FMT = {"Odd fav.": "{:.2f}", "Odd zebra": "{:.2f}", "Odd 1º/2º": "{:.2f}", "Acerto %": "{:.1f}",
        "Lucro (u)": "{:+.2f}", "ROI %": "{:+.1f}", "% gols 1º T": "{:.1f}"}
+COLS = {"Teoria": st.column_config.TextColumn("Teoria", width="large"),
+        "Motivo": st.column_config.TextColumn("Motivo", width="medium")}
 
 
-def montar_teoria(resultados, status_fn):
-    """Transforma os resultados da Teoria em {(código da liga, data): 'status - previsão'}."""
-    teoria = {}
-    for r in resultados:
-        status = status_fn(r)
-        if status != "—":
-            data = pd.to_datetime(r["data"]).date()
-            teoria[(r["liga"], data)] = f'{status} - {r["prev"]}'
-    return teoria
+def _teoria(teoria, cod, d):
+    """Teoria vale para todos os jogos da rodada da liga (data analisada até +DIAS_RODADA)."""
+    for (c, dt), v in teoria.items():
+        if c == cod and dt <= d <= dt + timedelta(days=DIAS_RODADA):
+            return v
+    return "—"
 
 
 def _jogos(h, lado):
@@ -52,18 +53,20 @@ def render(carregar, codigos, fx, hoje, odds_fn, teoria=None):
     teoria = teoria or {}
     st.caption("Aposta no **favorito** (menor odd 1X2) para **ganhar o 1º ou o 2º tempo**. "
                "Odds pelo Poisson calibrado por liga · green = odd × 0,95 − 1 · red = −1.")
-    c1, c2, c3, c4 = st.columns([2, 3, 2, 2])
+    c1, c2, c3, c4, c5 = st.columns([2, 3, 2, 2, 2])
     odd_max = c1.slider("Odd máxima do favorito", 1.10, 2.15, 2.00, 0.05, key="ef_odd")
     ligas_sel = c2.multiselect("Ligas", list(codigos), format_func=codigos.get,
                                placeholder="Todas as ligas", key="ef_ligas")
     com_aviso = c3.toggle("Incluir ⚠️ amostra insuficiente", key="ef_amostra")
     so_teoria = c4.toggle("Só aprovados pela Teoria", key="ef_teoria")
+    ver_desc = c5.toggle("Mostrar descartados", key="ef_desc")
 
     prox, hist_ap, por_liga = [], [], []
     for cod in ligas_sel or list(codigos):
         try:
             h = carregar(cod)
-            f1 = (h["HTHG"].sum() + h["HTAG"].sum()) / max(h["FTHG"].sum() + h["FTAG"].sum(), 1) if "HTHG" in h.columns else 0
+            f1 = ((h["HTHG"].sum() + h["HTAG"].sum()) / max(h["FTHG"].sum() + h["FTAG"].sum(), 1)
+                  if "HTHG" in h.columns else 0)
         except Exception as e:
             st.error(f"{cod}: {e}")
             continue
@@ -81,32 +84,41 @@ def render(carregar, codigos, fx, hoje, odds_fn, teoria=None):
         for r in fx[(fx["Div"] == cod) & (fx["data"].dt.normalize() >= hoje)].itertuples():
             lado = "Casa" if r.OH <= r.OA else "Visit."
             of, oz = (r.OH, r.OA) if lado == "Casa" else (r.OA, r.OH)
-            if of > odd_max:   # filtro 1: ótica do favorito
-                continue
             time = r.HomeTeam if lado == "Casa" else r.AwayTeam
             uc, uv = odds_fn(r.OH, r.OD, r.OA, r.OO, r.OU, f1=f1)
-            prox.append({"_d": r.data, "Data": f"{r.data:%d/%m/%Y}", "Liga": codigos[cod],
+            prox.append({"_d": r.data, "_odd": of > odd_max,
+                         "Data": f"{r.data:%d/%m/%Y}", "Liga": codigos[cod],
                          "Mandante": r.HomeTeam, "Visitante": r.AwayTeam, "Favorito": time,
                          "Lado": lado, "Odd fav.": of, "Odd zebra": oz,
                          "Odd 1º/2º": uc if lado == "Casa" else uv,
-                         **filtro2(h, time, lado, of, oz),          # filtro 2
-                         "Teoria": teoria.get((cod, r.data.date()), "—")})  # filtro 3
+                         **filtro2(h, time, lado, of, oz),                     # filtro 2
+                         "Teoria": _teoria(teoria, cod, r.data.date())})       # filtro 3
 
-        # ---------- VISÍVEL ----------
+    # ---------- VISÍVEL ----------
     st.subheader("🎯 Próximos jogos que se encaixam")
     pj = pd.DataFrame(prox)
-    ok = ["✔️ Lucrativo"] + (["⚠️ Amostra insuficiente"] if com_aviso else [])
-    if not pj.empty:
-        pj = pj[pj["Status"].isin(ok)]
-        if so_teoria:
-            pj = pj[pj["Teoria"] != "—"]
-        pj = pj.sort_values("_d").drop(columns="_d")
     if pj.empty:
-        st.info("Nenhum próximo jogo passou nos filtros.")
+        st.info("Nenhum próximo jogo encontrado.")
     else:
-        st.dataframe(pj.style.format(FMT, na_rep="—"), hide_index=True, use_container_width=True)
+        ok = ["✔️ Lucrativo"] + (["⚠️ Amostra insuficiente"] if com_aviso else [])
+        pj["Motivo"] = np.select(
+            [pj["_odd"], ~pj["Status"].isin(ok), so_teoria & (pj["Teoria"] == "—")],
+            ["Odd fav. acima do máximo", "Status: " + pj["Status"], "Sem aprovação da Teoria"],
+            default="")
+        pj = pj.sort_values("_d").drop(columns=["_d", "_odd"])
+        aprov, desc = pj[pj["Motivo"] == ""].drop(columns="Motivo"), pj[pj["Motivo"] != ""]
+        st.caption(f"{len(pj)} jogos analisados · {len(aprov)} aprovados · {len(desc)} descartados")
+        if aprov.empty:
+            st.info("Nenhum próximo jogo passou nos filtros.")
+        else:
+            st.dataframe(aprov.style.format(FMT, na_rep="—"), hide_index=True,
+                         use_container_width=True, column_config=COLS)
+        if ver_desc and not desc.empty:
+            st.subheader("🚫 Descartados")
+            st.dataframe(desc.style.format(FMT, na_rep="—"), hide_index=True,
+                         use_container_width=True, column_config=COLS)
 
-    # ---------- ESCONDIDO (expander dentro de expander não é permitido → toggle) ----------
+    # ---------- ESCONDIDO ----------
     if not hist_ap or not st.toggle("Mostrar resumo e histórico", key="ef_mais"):
         return
     g = _resumo(pd.concat(hist_ap))
@@ -123,11 +135,9 @@ def render(carregar, codigos, fx, hoje, odds_fn, teoria=None):
     j["Data"] = j["data"].dt.strftime("%d/%m/%Y")
     j["Resultado"] = np.where(j["Green"], "GREEN", "RED")
     j = j[["Data", "Liga", "Mandante", "Visitante", "Favorito", "Lado",
-           "Odd fav.", "Odd 1º/2º", "Resultado", "Lucro"]]
+           "Odd fav.", "Odd 1º/2º", "Resultado", "Lucro"]].reset_index(drop=True)
     cr = {"GREEN": "background-color:#bbf7d0;color:#14532d;font-weight:600",
           "RED": "background-color:#fecaca;color:#7f1d1d;font-weight:600"}
-    j = j.reset_index(drop=True)
-    j = j.loc[:, ~j.columns.duplicated()]
     st.dataframe(j.style.map(lambda x: cr.get(x, ""), subset=["Resultado"])
                  .format({"Odd fav.": "{:.2f}", "Odd 1º/2º": "{:.2f}", "Lucro": "{:+.2f}"}),
                  hide_index=True, use_container_width=True, height=400)
