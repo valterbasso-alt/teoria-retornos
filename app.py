@@ -8,7 +8,7 @@ from numpy.lib.stride_tricks import sliding_window_view as swv
 from estrategia_favoritos import render as render_fav
 
 st.set_page_config(page_title="Teoria dos Retornos", layout="wide",
-                   initial_sidebar_state="expanded")
+                   initial_sidebar_state="auto")
 
 NL, NC, NH, JI, JV, JN = 16, 8, 4, 5, 10, 5
 JANELA = 101       # datas anteriores usadas na busca (101 + atual = 102)
@@ -133,8 +133,9 @@ CSS = """
 
 /* ================= BARRA LATERAL (260px · margens 16px · base 8px) ================= */
 :root {--sb-acc:#3b82f6; --sb-card:rgba(127,127,127,.07); --sb-r:8px;}
-[data-testid="stSidebar"] {background:var(--surface); border-right:1px solid var(--border);
-  min-width:260px !important; max-width:260px !important; width:260px !important;}
+[data-testid="stSidebar"] {background:var(--surface); border-right:1px solid var(--border);}
+[data-testid="stSidebar"] > div:first-child {width:280px;}
+[data-testid="stSidebarCollapseButton"] {display:flex !important; opacity:1 !important;}
 [data-testid="stSidebarHeader"] {height:1.6rem !important; min-height:1.6rem !important; padding:0 .5rem !important;}
 [data-testid="stSidebarContent"] {padding-top:0 !important;}
 [data-testid="stSidebarUserContent"] {padding:0 16px 16px !important; margin-top:-.8rem;}
