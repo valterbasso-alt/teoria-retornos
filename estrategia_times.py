@@ -1,4 +1,5 @@
 from datetime import timedelta
+import html
 
 import numpy as np, pandas as pd, streamlit as st
 
@@ -10,23 +11,97 @@ DIAS_RODADA = 3
 LADO = {"Casa":   ("HomeTeam", "OH", "OA", "HTHG", "HTAG", "FTHG", "FTAG", "Odd Casa UT"),
         "Visit.": ("AwayTeam", "OA", "OH", "HTAG", "HTHG", "FTAG", "FTHG", "Odd Vis UT")}
 
-FMT = {"Odd fav.": "{:.2f}", "Odd zebra": "{:.2f}", "Odd 1º/2º": "{:.2f}", "Acerto %": "{:.1f}",
-       "Lucro (u)": "{:+.2f}", "ROI %": "{:+.1f}", "% gols 1º T": "{:.1f}"}
+# ======================= SÓ VISUAL =======================
+CSS = """<style>
+.et-hero{background:linear-gradient(135deg,#4f46e5,#7c3aed 60%,#db2777);border-radius:18px;
+ padding:22px 26px;margin:6px 0 18px;color:#fff;box-shadow:0 8px 30px rgba(124,58,237,.35)}
+.et-hero h2{margin:0;font-size:24px;font-weight:800;color:#fff}
+.et-hero p{margin:6px 0 0;opacity:.9;font-size:14px}
+.et-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:22px}
+.et-kpi{background:#14142e;border:1px solid #26264d;border-top:4px solid var(--c);border-radius:14px;padding:16px 18px}
+.et-kpi span{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#8b8bb0}
+.et-kpi b{display:block;font-size:30px;font-weight:800;color:var(--c);margin-top:4px}
+.et-sec{display:flex;align-items:center;gap:10px;margin:26px 0 12px;font-size:18px;font-weight:800;color:#e8e8f5}
+.et-sec i{width:6px;height:22px;border-radius:4px;background:var(--c);display:inline-block}
+.et-card{background:#14142e;border:1px solid #26264d;border-radius:16px;overflow:hidden;margin-bottom:16px}
+.et-ch{display:flex;justify-content:space-between;align-items:center;padding:12px 18px;
+ background:linear-gradient(90deg,rgba(99,102,241,.25),transparent);font-weight:800;color:#c7d2fe;border-bottom:1px solid #26264d}
+.et-ch small{color:#8b8bb0;font-weight:600}
+.et-row{display:grid;grid-template-columns:70px 1fr 95px 95px 120px 80px;align-items:center;gap:10px;
+ padding:12px 18px;border-bottom:1px solid #1f1f42;border-left:5px solid transparent}
+.et-row:last-child{border-bottom:none}.et-row:hover{background:#1a1a3a}
+.et-row.g{border-left-color:#22c55e;background:rgba(34,197,94,.08)}
+.et-row.r{border-left-color:#ef4444;background:rgba(239,68,68,.05)}
+.et-row.ok{border-left-color:#6366f1}.et-row.nt{border-left-color:#475569}
+.et-dt{font-size:12px;color:#8b8bb0;line-height:1.35}.et-dt b{color:#e8e8f5;font-size:14px}
+.et-tm{font-size:14px;line-height:1.7;color:#9ca3c7}
+.et-tm .fav{color:#fff;font-weight:800}.et-tm .fav:before{content:"★ ";color:#fbbf24}
+.et-od{text-align:center}.et-od small{display:block;font-size:10px;color:#8b8bb0;text-transform:uppercase}
+.et-od b{display:inline-block;margin-top:3px;padding:4px 12px;border-radius:8px;font-size:14px;
+ background:#1e1b4b;border:1px solid #4338ca;color:#c7d2fe}
+.et-od b.ut{background:#3b0764;border-color:#9333ea;color:#f0abfc}
+.et-tag{justify-self:center;font-size:11px;font-weight:800;border-radius:999px;padding:5px 12px;text-align:center}
+.et-tag.g{background:#14532d;color:#4ade80}.et-tag.r{background:#7f1d1d;color:#fca5a5}
+.et-tag.ok{background:#1e1b4b;color:#a5b4fc}.et-tag.nt{background:#1e293b;color:#94a3b8}
+.et-lu{text-align:right;font-weight:800;font-size:15px}.et-lu small{display:block;font-size:10px;color:#8b8bb0}
+.et-teo{grid-column:2/-1;font-size:12px;color:#a5b4fc;margin-top:-4px}
+.et-lg{display:grid;grid-template-columns:1.4fr 70px 1.4fr 90px 90px;gap:12px;align-items:center;
+ padding:11px 18px;border-bottom:1px solid #1f1f42;color:#e8e8f5;font-size:14px}
+.et-lg.h{font-size:11px;color:#8b8bb0;text-transform:uppercase;letter-spacing:.08em;background:#101026}
+.et-bar{height:8px;border-radius:6px;background:#26264d;overflow:hidden}
+.et-bar div{height:100%;border-radius:6px}
+@media(max-width:760px){.et-kpis{grid-template-columns:1fr 1fr}
+ .et-row{grid-template-columns:56px 1fr 80px 70px}.et-hide{display:none}
+ .et-lg{grid-template-columns:1fr 50px 70px}.et-lg .et-hide{display:none}}
+</style>"""
 
-COLS = {"Teoria": st.column_config.TextColumn("Teoria", width="large"),
-        "Motivo": st.column_config.TextColumn("Motivo", width="medium")}
+VERDE, VERM = "#22c55e", "#ef4444"
+cor = lambda v: VERDE if (pd.notna(v) and v >= 0) else VERM
+odd = lambda v: "—" if pd.isna(v) else f"{v:.2f}".replace(".", ",")
+esc = lambda s: html.escape(str(s))
 
-# ---------- SÓ VISUAL ----------
-CSS = """
-<style>
-div[data-testid="stMetric"]{background:#0f172a;border:1px solid #1e293b;border-radius:12px;
-  padding:12px 16px;}
-div[data-testid="stMetricLabel"] p{font-size:.85rem;color:#94a3b8;}
-div[data-testid="stMetricValue"]{font-size:1.6rem;font-weight:700;}
-div[data-testid="stDataFrame"]{border:1px solid #1e293b;border-radius:10px;overflow:hidden;}
-h3{margin-top:1.2rem !important;}
-</style>
-"""
+
+def _times(home, away, casa):
+    h, a = esc(home), esc(away)
+    if casa:
+        h = f'<span class="fav">{h}</span>'
+    else:
+        a = f'<span class="fav">{a}</span>'
+    return f'<div class="et-tm">{h}<br>{a}</div>'
+
+
+def _sec(titulo, c):
+    st.markdown(f'<div class="et-sec" style="--c:{c}"><i></i>{titulo}</div>', unsafe_allow_html=True)
+
+
+def _cards_prox(df, descartado=False):
+    blocos = []
+    for liga, g in df.groupby("Liga", sort=False):
+        linhas = []
+        for _, r in g.iterrows():
+            uni = "✅" in str(r["Teoria"])
+            if descartado:
+                c, tag = "r", r["Motivo"]
+            elif uni:
+                c, tag = "g", "✅ UNÂNIME"
+            else:
+                c, tag = ("ok" if "Lucrativo" in str(r["Status"]) else "nt"), r["Status"]
+            roi = r["ROI %"]
+            roi_txt = "—" if pd.isna(roi) else f"{roi:+.1f}%"
+            teo = str(r["Teoria"])
+            linhas.append(
+                f'<div class="et-row {c}">'
+                f'<div class="et-dt"><b>{r["_d"]:%d/%m}</b><br>{esc(r["_h"])}</div>'
+                f'{_times(r["Mandante"], r["Visitante"], r["Lado"] == "Casa")}'
+                f'<div class="et-od et-hide"><small>Odd fav.</small><b>{odd(r["Odd fav."])}</b></div>'
+                f'<div class="et-od"><small>1º/2º</small><b class="ut">{odd(r["Odd 1º/2º"])}</b></div>'
+                f'<div class="et-tag {c}">{esc(tag)}</div>'
+                f'<div class="et-lu et-hide" style="color:{cor(roi)}"><small>ROI faixa · {int(r["Jogos na faixa"])} j</small>{roi_txt}</div>'
+                + (f'<div class="et-teo">📈 {esc(teo)}</div>' if teo != "—" else "") + '</div>')
+        blocos.append(f'<div class="et-card"><div class="et-ch">{esc(liga)}'
+                      f'<small>{len(g)} jogos</small></div>{"".join(linhas)}</div>')
+    st.markdown("".join(blocos), unsafe_allow_html=True)
+# ===================== FIM SÓ VISUAL =====================
 
 
 def _teoria(teoria, cod, d):
@@ -75,17 +150,18 @@ def render(carregar, codigos, fx, hoje, odds_fn, teoria=None, aprov_um_tempo=Non
     teoria = teoria or {}
     aprov_um_tempo = aprov_um_tempo or {}
     st.markdown(CSS, unsafe_allow_html=True)
-    with st.expander("ℹ️ Legenda"):
-        st.caption("Aposta no **favorito** (menor odd 1X2) para **ganhar o 1º ou o 2º tempo**. "
-                   "Odds pelo Poisson calibrado por liga · green = odd × 0,95 − 1 · red = −1.")
-    with st.container(border=True):
-        c1, c2, c3, c4, c5 = st.columns([2, 3, 2, 2, 2])
-        odd_max = c1.slider("Odd máxima do favorito", 1.10, 2.15, 2.00, 0.05, key="ef_odd")
-        ligas_sel = c2.multiselect("Ligas", list(codigos), format_func=codigos.get,
-                                   placeholder="Todas as ligas", key="ef_ligas")
-        com_aviso = c3.toggle("Incluir ⚠️ amostra insuficiente", key="ef_amostra")
-        so_teoria = c4.toggle("Só aprovados pela Teoria", key="ef_teoria")
-        ver_desc = c5.toggle("Mostrar descartados", key="ef_desc")
+    st.markdown('<div class="et-hero"><h2>⚽ Favorito ganha um dos tempos</h2>'
+                '<p>Back no favorito (menor odd 1X2) para vencer o 1º <b>ou</b> o 2º tempo · '
+                'odds 1º/2º por Poisson calibrado · green = odd × 0,95 − 1 · red = −1 · '
+                '✅ = unânime na Teoria dos Retornos</p></div>', unsafe_allow_html=True)
+
+    c1, c2, c3, c4, c5 = st.columns([2, 3, 2, 2, 2])
+    odd_max = c1.slider("Odd máxima do favorito", 1.10, 2.15, 2.00, 0.05, key="ef_odd")
+    ligas_sel = c2.multiselect("Ligas", list(codigos), format_func=codigos.get,
+                               placeholder="Todas as ligas", key="ef_ligas")
+    com_aviso = c3.toggle("Incluir ⚠️ amostra insuficiente", key="ef_amostra")
+    so_teoria = c4.toggle("Só aprovados pela Teoria", key="ef_teoria")
+    ver_desc = c5.toggle("Mostrar descartados", key="ef_desc")
 
     prox, hist_ap, por_liga = [], [], []
     for cod in ligas_sel or list(codigos):
@@ -112,7 +188,8 @@ def render(carregar, codigos, fx, hoje, odds_fn, teoria=None, aprov_um_tempo=Non
             of, oz = (r.OH, r.OA) if lado == "Casa" else (r.OA, r.OH)
             time = r.HomeTeam if lado == "Casa" else r.AwayTeam
             uc, uv = odds_fn(r.OH, r.OD, r.OA, r.OO, r.OU, f1=f1)
-            prox.append({"_d": r.data, "_odd": of > odd_max,
+            hora = getattr(r, "Time", "")
+            prox.append({"_d": r.data, "_odd": of > odd_max, "_h": "" if pd.isna(hora) else hora,
                          "Data": f"{r.data:%d/%m/%Y}", "Liga": codigos[cod],
                          "Mandante": r.HomeTeam, "Visitante": r.AwayTeam, "Favorito": time,
                          "Lado": lado, "Odd fav.": of, "Odd zebra": oz,
@@ -121,15 +198,8 @@ def render(carregar, codigos, fx, hoje, odds_fn, teoria=None, aprov_um_tempo=Non
                          "Teoria": _teoria(teoria, cod, r.data.date())})       # filtro 3
 
     # ---------- VISÍVEL ----------
-    st.subheader("🎯 Próximos jogos que se encaixam")
+    _sec("🎯 Próximos jogos que se encaixam", "#ec4899")
     pj = pd.DataFrame(prox)
-    VERDE = "background-color:#bbf7d0;color:#14532d;font-weight:600"
-
-    def _estilo(df):
-        df = df.reset_index(drop=True)
-        ok = df["Teoria"].astype(str).str.contains("✅").tolist()
-        return (df.style.apply(lambda l: [VERDE if ok[l.name] else ""] * len(l), axis=1)
-                .format(FMT, na_rep="—"))
 
     if pj.empty:
         st.info("Nenhum próximo jogo encontrado.")
@@ -139,25 +209,25 @@ def render(carregar, codigos, fx, hoje, odds_fn, teoria=None, aprov_um_tempo=Non
             [pj["_odd"], ~pj["Status"].isin(ok), so_teoria & (pj["Teoria"] == "—")],
             ["Odd fav. acima do máximo", "Status: " + pj["Status"], "Sem aprovação da Teoria"],
             default="")
-        pj = pj.sort_values("_d").drop(columns=["_d", "_odd"])
-        aprov, desc = pj[pj["Motivo"] == ""].drop(columns="Motivo"), pj[pj["Motivo"] != ""]
-        m1, m2, m3 = st.columns(3)
-        m1.metric("📋 Analisados", len(pj))
-        m2.metric("✅ Aprovados", len(aprov))
-        m3.metric("🚫 Descartados", len(desc))
-        st.caption("🟩 Linha verde = unânime e bate com o histórico (✅)")
+        pj = pj.sort_values("_d")
+        aprov, desc = pj[pj["Motivo"] == ""], pj[pj["Motivo"] != ""]
+        n_uni = int(aprov["Teoria"].astype(str).str.contains("✅").sum())
+        st.markdown(
+            '<div class="et-kpis">'
+            f'<div class="et-kpi" style="--c:#60a5fa"><span>Analisados</span><b>{len(pj)}</b></div>'
+            f'<div class="et-kpi" style="--c:#c084fc"><span>Aprovados</span><b>{len(aprov)}</b></div>'
+            f'<div class="et-kpi" style="--c:#4ade80"><span>Unânimes ✅</span><b>{n_uni}</b></div>'
+            f'<div class="et-kpi" style="--c:#f87171"><span>Descartados</span><b>{len(desc)}</b></div>'
+            '</div>', unsafe_allow_html=True)
         if aprov.empty:
             st.info("Nenhum próximo jogo passou nos filtros.")
         else:
-            st.dataframe(_estilo(aprov), hide_index=True,
-                         use_container_width=True, column_config=COLS)
+            _cards_prox(aprov)
         if ver_desc and not desc.empty:
-            st.subheader("🚫 Descartados")
-            st.dataframe(_estilo(desc), hide_index=True,
-                         use_container_width=True, column_config=COLS)
+            _sec("🚫 Descartados", "#ef4444")
+            _cards_prox(desc, descartado=True)
 
     # ---------- ESCONDIDO ----------
-    st.divider()
     if not hist_ap or not st.toggle("Mostrar resumo e histórico", key="ef_mais"):
         return
 
@@ -187,23 +257,49 @@ def render(carregar, codigos, fx, hoje, odds_fn, teoria=None, aprov_um_tempo=Non
         return
 
     g = _resumo(h)
-    k = st.columns(4)
-    k[0].metric("Jogos", g["Jogos"]); k[1].metric("Acerto", f"{g['Acerto %']:.1f}%")
-    k[2].metric("Lucro (u)", f"{g['Lucro (u)']:+.2f}"); k[3].metric("ROI", f"{g['ROI %']:+.1f}%")
+    _sec("📊 Resumo histórico", "#60a5fa")
+    st.markdown(
+        '<div class="et-kpis">'
+        f'<div class="et-kpi" style="--c:#60a5fa"><span>Jogos</span><b>{g["Jogos"]}</b></div>'
+        f'<div class="et-kpi" style="--c:#4ade80"><span>Acerto</span><b>{g["Acerto %"]:.1f}%</b></div>'
+        f'<div class="et-kpi" style="--c:{"#fbbf24" if g["Lucro (u)"] >= 0 else VERM}"><span>Lucro (u)</span><b>{g["Lucro (u)"]:+.2f}</b></div>'
+        f'<div class="et-kpi" style="--c:{"#c084fc" if g["ROI %"] >= 0 else VERM}"><span>ROI</span><b>{g["ROI %"]:+.1f}%</b></div>'
+        '</div>', unsafe_allow_html=True)
 
-    st.subheader("Por liga")
+    _sec("🏆 Por liga", "#fbbf24")
     tb = pd.DataFrame([{"Liga": l, **_resumo(x)} for l, x in h.groupby("Liga")])
     tb = tb.sort_values("ROI %", ascending=False)
-    st.dataframe(tb.style.format(FMT, na_rep="—"), hide_index=True, use_container_width=True)
+    rows = ['<div class="et-lg h"><div>Liga</div><div>Jogos</div><div class="et-hide">Acerto</div>'
+            '<div class="et-hide">Lucro (u)</div><div>ROI</div></div>']
+    for _, r in tb.iterrows():
+        a = r["Acerto %"]; ca = VERDE if a >= 60 else ("#eab308" if a >= 50 else VERM)
+        rows.append(f'<div class="et-lg"><div><b>{esc(r["Liga"])}</b></div><div>{int(r["Jogos"])}</div>'
+                    f'<div class="et-hide"><div class="et-bar"><div style="width:{a:.0f}%;background:{ca}"></div></div>'
+                    f'<small style="color:{ca}">{a:.1f}%</small></div>'
+                    f'<div class="et-hide" style="color:{cor(r["Lucro (u)"])};font-weight:700">{r["Lucro (u)"]:+.2f}</div>'
+                    f'<div style="color:{cor(r["ROI %"])};font-weight:800">{r["ROI %"]:+.1f}%</div></div>')
+    st.markdown(f'<div class="et-card">{"".join(rows)}</div>', unsafe_allow_html=True)
 
-    st.subheader("Jogos")
+    _sec("📜 Jogos", "#22c55e")
     j = h.sort_values("data", ascending=False)
-    j["Data"] = j["data"].dt.strftime("%d/%m/%Y")
-    j["Resultado"] = np.where(j["Green"], "GREEN", "RED")
-    j = j[["Data", "Liga", "Mandante", "Visitante", "Favorito", "Lado",
-           "Odd fav.", "Odd 1º/2º", "Resultado", "Lucro"]].reset_index(drop=True)
-    cr = {"GREEN": "background-color:#bbf7d0;color:#14532d;font-weight:600",
-          "RED": "background-color:#fecaca;color:#7f1d1d;font-weight:600"}
-    st.dataframe(j.style.map(lambda x: cr.get(x, ""), subset=["Resultado"])
-                 .format({"Odd fav.": "{:.2f}", "Odd 1º/2º": "{:.2f}", "Lucro": "{:+.2f}"}),
-                 hide_index=True, use_container_width=True, height=400)
+    qtd = st.selectbox("Qtd", [30, 60, 100, 300], key="ef_qtd", label_visibility="collapsed",
+                       format_func=lambda x: f"Mostrar {x} jogos")
+    j = j.head(qtd)
+    blocos = []
+    for liga, gl in j.groupby("Liga", sort=False):
+        lu = gl["Lucro"].sum()
+        linhas = []
+        for _, r in gl.iterrows():
+            c = "g" if r["Green"] else "r"
+            linhas.append(
+                f'<div class="et-row {c}">'
+                f'<div class="et-dt"><b>{r["data"]:%d/%m}</b><br>{r["data"]:%Y}</div>'
+                f'{_times(r["Mandante"], r["Visitante"], r["Lado"] == "Casa")}'
+                f'<div class="et-od et-hide"><small>Odd fav.</small><b>{odd(r["Odd fav."])}</b></div>'
+                f'<div class="et-od et-hide"><small>1º/2º</small><b class="ut">{odd(r["Odd 1º/2º"])}</b></div>'
+                f'<div class="et-tag {c}">{"GREEN" if r["Green"] else "RED"}</div>'
+                f'<div class="et-lu" style="color:{cor(r["Lucro"])}">{r["Lucro"]:+.2f}</div></div>')
+        blocos.append(f'<div class="et-card"><div class="et-ch">{esc(liga)}'
+                      f'<small>{len(gl)} jogos · <span style="color:{cor(lu)}">{lu:+.2f}</span></small></div>'
+                      f'{"".join(linhas)}</div>')
+    st.markdown("".join(blocos), unsafe_allow_html=True)
