@@ -118,6 +118,13 @@ def _teoria(teoria, cod, d):
     return "—"
 
 
+def _lado_teoria(teo):
+    """Lado apontado pela Teoria no 1º/2º: 'Casa', 'Visit.' ou None."""
+    t = str(teo)
+    c, v = "Casa" in t, "Visit." in t
+    return "Casa" if c and not v else ("Visit." if v and not c else None)
+
+
 def _jogos(h, lado):
     """Aposta no time do lado informado para ganhar o 1º ou o 2º tempo (green × 0,95)."""
     t, of, oz, gh, zh, gf, zf, ou = LADO[lado]
@@ -138,7 +145,7 @@ def _resumo(d):
 
 
 def filtro2(h, time, lado, odd_fav, odd_zeb):
-    """Mesma liga, mesmo mando e só jogos do próprio favorito dentro das faixas de odd."""
+    """Mesma liga, mesmo mando e só jogos do próprio time dentro das faixas de odd."""
     d = _jogos(h[h[LADO[lado][0]] == time], lado)
     d = d[d["Odd fav."].between(odd_fav - D_FAV, odd_fav + D_FAV)
           & d["Odd zebra"].between(odd_zeb * (1 - D_ZEB), odd_zeb * (1 + D_ZEB))]
@@ -155,8 +162,9 @@ def render(carregar, codigos, fx, hoje, odds_fn, teoria=None, aprov_um_tempo=Non
     st.markdown('<div class="et-hero"><h2>⚽ Favorito ganha um dos tempos</h2></div>',
                 unsafe_allow_html=True)
     with st.expander("ℹ️ Legenda"):
-        st.markdown("Back no favorito (menor odd 1X2) para vencer o 1º **ou** o 2º tempo · "
-                    "odds 1º/2º por Poisson calibrado · green = odd × 0,95 − 1 · red = −1 · "
+        st.markdown("Back no lado apontado pela Teoria (ou no favorito, se não houver Teoria) "
+                    "para vencer o 1º **ou** o 2º tempo · odds 1º/2º por Poisson calibrado · "
+                    "green = odd × 0,95 − 1 · red = −1 · "
                     "✅ = unânime na Teoria dos Retornos · 🧪 = poucos jogos na amostra")
 
     _, c1, c2, _ = st.columns([1, 2, 3, 1])
@@ -195,18 +203,22 @@ def render(carregar, codigos, fx, hoje, odds_fn, teoria=None, aprov_um_tempo=Non
         if fx.empty:
             continue
         for r in fx[(fx["Div"] == cod) & (fx["data"].dt.normalize() >= hoje)].itertuples():
-            lado = "Casa" if r.OH <= r.OA else "Visit."
+            teo = _teoria(teoria, cod, r.data.date())
+            lado_fav = "Casa" if r.OH <= r.OA else "Visit."
+            lado_t = _lado_teoria(teo)
+            lado = lado_t or lado_fav            # Teoria manda no lado
             of, oz = (r.OH, r.OA) if lado == "Casa" else (r.OA, r.OH)
             time = r.HomeTeam if lado == "Casa" else r.AwayTeam
             uc, uv = odds_fn(r.OH, r.OD, r.OA, r.OO, r.OU, f1=f1)
             hora = getattr(r, "Time", "")
             prox.append({"_d": r.data, "_odd": of > odd_max, "_h": "" if pd.isna(hora) else hora,
+                         "_contra": lado_t is not None and lado_t != lado_fav,
                          "Data": f"{r.data:%d/%m/%Y}", "Liga": codigos[cod],
                          "Mandante": r.HomeTeam, "Visitante": r.AwayTeam, "Favorito": time,
                          "Lado": lado, "Odd fav.": of, "Odd zebra": oz,
                          "Odd 1º/2º": uc if lado == "Casa" else uv,
                          **filtro2(h, time, lado, of, oz),
-                         "Teoria": _teoria(teoria, cod, r.data.date())})
+                         "Teoria": teo})
 
     # ---------- VISÍVEL ----------
     _sec("🎯 Jogos que se encaixam", "#ec4899")
@@ -217,8 +229,10 @@ def render(carregar, codigos, fx, hoje, odds_fn, teoria=None, aprov_um_tempo=Non
     else:
         ok = [ST_OK] + ([ST_POUCO] if com_aviso else [])
         pj["Motivo"] = np.select(
-            [pj["_odd"], ~pj["Status"].isin(ok), so_teoria & (pj["Teoria"] == "—")],
-            ["Odd fav. acima do máximo", "Status: " + pj["Status"], "Sem aprovação da Teoria"],
+            [pj["_odd"] & pj["_contra"], pj["_odd"],
+             ~pj["Status"].isin(ok), so_teoria & (pj["Teoria"] == "—")],
+            ["Teoria aponta o azarão (odd acima do máximo)", "Odd acima do máximo",
+             "Status: " + pj["Status"], "Sem aprovação da Teoria"],
             default="")
         pj = pj.sort_values("_d")
         aprov, desc = pj[pj["Motivo"] == ""], pj[pj["Motivo"] != ""]
@@ -230,6 +244,10 @@ def render(carregar, codigos, fx, hoje, odds_fn, teoria=None, aprov_um_tempo=Non
             f'<div class="et-kpi" style="--c:#4ade80"><span>Unânimes ✅</span><b>{n_uni}</b></div>'
             f'<div class="et-kpi" style="--c:#f87171"><span>Descartados</span><b>{len(desc)}</b></div>'
             '</div>', unsafe_allow_html=True)
+        with st.expander("🔍 Quantos entram e por quê"):
+            st.write(f"**Entram:** {len(aprov)} · **Ficam de fora:** {len(desc)}")
+            if not desc.empty:
+                st.write(desc["Motivo"].value_counts())
         if aprov.empty:
             st.info("Nenhum próximo jogo passou nos filtros.")
         else:
