@@ -1219,10 +1219,16 @@ with sec7:
     estrategia_times.render(carregar_jogos, CODIGOS, fx, HOJE, odds_um_tempo,
                             teoria=teoria, aprov_um_tempo=aprov_um_tempo)
 with aba_over:
+    teoria_over = {}
+    for chave, (_, _, cod, m) in ligas.items():
+        s = status_teoria(RES[chave])
+        if m == M_OV and RES[chave]["prev"] == "O" and s != "—":
+            teoria_over[cod] = f"{s[0]} OVER"
     estrategia_over.render(
         lambda c: pd.concat([antigas_seguro(c, TEMP_ANTIGAS), atual(c, TEMP_ATUAL)],
                             ignore_index=True),
-        CODIGOS, fx, HOJE)
+        CODIGOS, fx, HOJE, teoria=teoria_over)
+
 
 
 
