@@ -48,7 +48,7 @@ def _cards(df, historico=False):
 
 def render(carregar, codigos, fx, hoje, teoria=None):
     st.markdown(CSS, unsafe_allow_html=True)
-    st.markdown('<div class="et-hero"><h2>⚽ Over 2,5: custo do gol</h2></div>',
+    st.markdown('<div class="et-hero"><h2>⚽ Over 2,5</h2></div>',
                 unsafe_allow_html=True)
     c1, c2, c3 = st.columns(3)
     odd_max = c1.slider("Odd casa máxima", 1.10, 3.00, 1.80, 0.05, key="ov_odd")
