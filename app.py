@@ -2,6 +2,7 @@ import io
 import math
 import os
 import estrategia_times
+import estrategia_over
 
 import numpy as np, pandas as pd, streamlit as st
 from numpy.lib.stride_tricks import sliding_window_view as swv
@@ -868,7 +869,7 @@ with st.sidebar:
                     '</div>', unsafe_allow_html=True)
 
 # ---------- SEÇÕES RECOLHÍVEIS (uma embaixo da outra) ----------
-aba_tr, aba_est = st.tabs(["📈 Teoria dos Retornos", "📊 Estratégias"])
+aba_tr, aba_est, aba_over = st.tabs(["📈 Teoria dos Retornos", "📊 Estratégias", "⚽ Over 2,5"])
 with aba_tr:
     sec0 = st.expander(f"Unânimes ({len(UNAN)})", expanded=True)
     sec1 = st.expander("Liga", expanded=False)
@@ -1217,6 +1218,13 @@ with sec7:
 
     estrategia_times.render(carregar_jogos, CODIGOS, fx, HOJE, odds_um_tempo,
                             teoria=teoria, aprov_um_tempo=aprov_um_tempo)
+with aba_over:
+    estrategia_over.render(
+        lambda c: pd.concat([antigas_seguro(c, TEMP_ANTIGAS), atual(c, TEMP_ATUAL)],
+                            ignore_index=True),
+        CODIGOS, fx, HOJE)
+
+
 
 
 
