@@ -869,7 +869,7 @@ with st.sidebar:
                     '</div>', unsafe_allow_html=True)
 
 # ---------- SEÇÕES RECOLHÍVEIS (uma embaixo da outra) ----------
-aba_tr, aba_est, aba_over = st.tabs(["📈 Teoria dos Retornos", "📊 Estratégias", "⚽ Over 2,5"])
+aba_tr, aba_est, aba_over = st.tabs(["📈 Teoria dos Retornos", "📊 Vence um dos Tempos", "⚽ Over 2,5"])
 with aba_tr:
     sec0 = st.expander(f"Unânimes ({len(UNAN)})", expanded=True)
     sec1 = st.expander("Liga", expanded=False)
