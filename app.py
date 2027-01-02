@@ -3,6 +3,8 @@ import math
 import os
 import estrategia_times
 import estrategia_over
+import estrategia_2de3
+
 
 import numpy as np, pandas as pd, streamlit as st
 from numpy.lib.stride_tricks import sliding_window_view as swv
@@ -565,7 +567,7 @@ def modelo(g, series, K=3, prox=None):
 
     # ---------- BACKTEST (walk-forward, stake 100 por jogo) ----------
     dv = d[series].to_numpy(); col_i = {s: i for i, s in enumerate(series)}
-    reg = []
+    reg, dois = [], []
     for i in range(ini + 1, N0):
         a = max(ini, i - JANELA)
         o, _ = ordem_viz(Zv[a:i], Zv[i], idx[a:i])
@@ -573,6 +575,12 @@ def modelo(g, series, K=3, prox=None):
         pr = moda(tv)
         un = len(tv) >= 3 and len(set(tv[:3])) == 1
         reg.append((pr == domv[i], dv[i, col_i[pr]], cnt[i], un))
+        t3 = list(tv[:3])
+        if len(t3) == 3:
+            p3 = moda(t3)
+            if t3.count(p3) == 2:
+                dois.append((p3, p3 == domv[i], dv[i, col_i[p3]], cnt[i]))
+    res["dois"] = dois
     if reg:
         b = np.array(reg, dtype=float)
         def resumo(m):
@@ -869,7 +877,9 @@ with st.sidebar:
                     '</div>', unsafe_allow_html=True)
 
 # ---------- SEÇÕES RECOLHÍVEIS (uma embaixo da outra) ----------
-aba_tr, aba_est, aba_over = st.tabs(["📈 Teoria dos Retornos", "📊 Vence um dos Tempos", "⚽ Over 2,5"])
+aba_tr, aba_est, aba_over, aba_23 = st.tabs(["📈 Teoria dos Retornos", "📊 Vence um dos Tempos", "⚽ Over 2,5", "🎲 2 de 3"])
+with aba_23:
+    estrategia_2de3.render(RES, ligas, CODIGOS, jogos_rodada)
 with aba_tr:
     sec0 = st.expander(f"Unânimes ({len(UNAN)})", expanded=True)
     sec1 = st.expander("Liga", expanded=False)
