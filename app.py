@@ -878,8 +878,8 @@ with st.sidebar:
 
 # ---------- SEÇÕES RECOLHÍVEIS (uma embaixo da outra) ----------
 aba_tr, aba_est, aba_over, aba_23 = st.tabs(["📈 Teoria dos Retornos", "📊 Vence um dos Tempos", "⚽ Over 2,5", "🎲 2 de 3"])
-with aba_23:
-     estrategia_2de3.render(RES, ligas, CODIGOS, jogos_rodada, carregar, fx, hoje, odds_fn)
+
+     
 with aba_tr:
     sec0 = st.expander(f"Unânimes ({len(UNAN)})", expanded=True)
     sec1 = st.expander("Liga", expanded=False)
