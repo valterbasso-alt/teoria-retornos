@@ -38,15 +38,22 @@ def render(RES, ligas, codigos, jogos_rodada):
                 "Histórico": "✅ Bate" if bate else "❌ Não bate",
                 "Acerto": f"{100 * sum(d[1] for d in dias) / len(dias):.0f}% ({len(dias)} dias)",
                 "ROI %": lucro / sum(d[3] for d in dias)})  # stake 100 por jogo
-    diag = []
+        diag = []
     for chave, (_, _, cod, m) in ligas.items():
         r = RES[chave]
         v = r["vizJ"]
-        top = [] if v is None else v["Dominante do dia"].head(3).tolist()
-        diag.append({"Liga": cod, "Mercado": m, "3 vizinhos": str(top),
-                     "Dias 2de3": len(r.get("dois", [])),
+        if m not in MERC or v is None:
+            continue
+        top = v["Dominante do dia"].head(3).tolist()
+        lado = max(set(top), key=top.count)
+        dias = [d for d in r.get("dois", []) if d[0] == lado]
+        stake = sum(d[3] for d in dias)
+        diag.append({"Liga": cod, "Mercado": m, "Lado": lado,
+                     "Vezes": top.count(lado), "Dias": len(dias),
+                     "ROI %": 100 * sum(d[2] for d in dias) / stake if stake else None,
                      "Jogos": len(jogos_rodada({cod}))})
-    st.dataframe(pd.DataFrame(diag), hide_index=True)
+    st.dataframe(pd.DataFrame(diag).sort_values("ROI %", ascending=False), hide_index=True)
+
 
     if not linhas:
         st.info("Nenhum jogo 2 de 3 lucrativo para este filtro.")
