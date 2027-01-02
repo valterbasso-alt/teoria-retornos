@@ -1225,7 +1225,7 @@ with sec7:
 
     dias = [(pd.Timestamp(HOJE) + pd.Timedelta(days=i)).date() for i in range(8)]
     teoria = {(c, d): " | ".join(v) for c, v in teoria.items() for d in dias}
-       estrategia_times.render(carregar_jogos, CODIGOS, fx, HOJE, odds_um_tempo,
+    estrategia_times.render(carregar_jogos, CODIGOS, fx, HOJE, odds_um_tempo,
                             teoria=teoria, aprov_um_tempo=aprov_um_tempo)
 
 with aba_23:
